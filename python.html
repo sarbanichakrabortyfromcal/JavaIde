@@ -839,9 +839,10 @@
 
   <!-- Brython Execution Engine with Async Terminal Input Support -->
   <!-- Brython Execution Engine with Async Terminal Input Support -->
+<!-- Brython Execution Engine with Async Terminal Input Support -->
   <script type="text/python">
 import sys
-import ast
+import re
 import traceback
 from browser import document, window, aio
 
@@ -869,53 +870,6 @@ class ConsoleStderr:
 sys.stdout = ConsoleStdout()
 sys.stderr = ConsoleStderr()
 
-# AST নোডগুলোর অবস্থান (lineno ও col_offset) Brython-এর উপযোগী করে সেট করার ফাংশন
-def ensure_locations(node, lineno=1, col_offset=0):
-    for child in ast.walk(node):
-        if not hasattr(child, "lineno") or getattr(child, "lineno", None) is None:
-            child.lineno = lineno
-        if not hasattr(child, "col_offset") or getattr(child, "col_offset", None) is None:
-            child.col_offset = col_offset
-        if not hasattr(child, "end_lineno") or getattr(child, "end_lineno", None) is None:
-            child.end_lineno = child.lineno
-        if not hasattr(child, "end_col_offset") or getattr(child, "end_col_offset", None) is None:
-            child.end_col_offset = child.col_offset
-
-# ইউজারের input() কলগুলোকে await __async_input__()-এ রূপান্তর করা
-class AsyncInputTransformer(ast.NodeTransformer):
-    def __init__(self):
-        self.user_funcs = set()
-
-    def visit_FunctionDef(self, node):
-        self.user_funcs.add(node.name)
-        self.generic_visit(node)
-        has_await = any(isinstance(n, ast.Await) for n in ast.walk(node))
-        if has_await:
-            new_node = ast.AsyncFunctionDef(
-                name=node.name,
-                args=node.args,
-                body=node.body,
-                decorator_list=node.decorator_list,
-                returns=node.returns
-            )
-            return ast.copy_location(new_node, node)
-        return node
-
-    def visit_Call(self, node):
-        self.generic_visit(node)
-        if isinstance(node.func, ast.Name):
-            if node.func.id == "input":
-                func_node = ast.copy_location(
-                    ast.Name(id="__async_input__", ctx=ast.Load()), node.func
-                )
-                new_call = ast.copy_location(
-                    ast.Call(func=func_node, args=node.args, keywords=node.keywords), node
-                )
-                return ast.copy_location(ast.Await(value=new_call), node)
-            elif node.func.id in self.user_funcs:
-                return ast.copy_location(ast.Await(value=node), node)
-        return node
-
 async def __async_input__(prompt=""):
     return await window.requestTerminalInput(prompt)
 
@@ -926,6 +880,59 @@ def cancel_run():
     current_run_id += 1
 
 window.cancelPythonRun = cancel_run
+
+def prepare_async_code(code):
+    # স্ট্রিং লিটারালের বাইরে থাকা input(...) কলগুলোকে await __async_input__(...) এ রূপান্তর করা
+    pattern = r'("""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|#[^\n]*)|\binput\s*\('
+    
+    def replacer(match):
+        if match.group(1) is not None:
+            return match.group(1)
+        return "await __async_input__("
+
+    transformed = re.sub(pattern, replacer, code)
+
+    # ইউজারের নিজস্ব ফাংশনের ভেতরে await থাকলে সেটিকে async def করা
+    lines = transformed.split('\n')
+    func_names = []
+    for line in lines:
+        m = re.match(r'^(\s*)def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(', line)
+        if m:
+            func_names.append(m.group(2))
+
+    # যদি কোনো ইউজার ফাংশনের ভেতরে __async_input__ থাকে, তবে def কে async def করা এবং কল করার সময় await যোগ করা
+    async_funcs = set()
+    for i, line in enumerate(lines):
+        m = re.match(r'^(\s*)def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(', line)
+        if m:
+            indent_len = len(m.group(1))
+            fname = m.group(2)
+            # ফাংশনের বডিতে __async_input__ আছে কি না চেক করা
+            for j in range(i + 1, len(lines)):
+                if lines[j].strip() == "":
+                    continue
+                curr_indent = len(lines[j]) - len(lines[j].lstrip())
+                if curr_indent <= indent_len:
+                    break
+                if "__async_input__" in lines[j]:
+                    lines[i] = line.replace("def " + fname, "async def " + fname, 1)
+                    async_funcs.add(fname)
+                    break
+
+    transformed = '\n'.join(lines)
+
+    for fname in async_funcs:
+        call_pat = r'("""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|#[^\n]*|async\s+def\s+' + fname + r'\s*\()|\b' + fname + r'\s*\('
+        def func_repl(m):
+            if m.group(1) is not None:
+                return m.group(1)
+            return "await " + fname + "("
+        transformed = re.sub(call_pat, func_repl, transformed)
+
+    # পুরো কোডটিকে একটি async ফাংশনের ভেতরে ইন্ডেন্ট করে বসানো
+    indented_lines = ["    " + line for line in transformed.split('\n')]
+    wrapped_code = "async def __student_main__():\n" + ("\n".join(indented_lines) if indented_lines else "    pass")
+    return wrapped_code
 
 async def execute_user_code(event):
     global current_run_id
@@ -942,32 +949,17 @@ async def execute_user_code(event):
     user_code = document["codeEditor"].value
 
     try:
-        tree = ast.parse(user_code, filename="<student_code>", mode="exec")
-        transformer = AsyncInputTransformer()
-        tree = transformer.visit(tree)
-
-        async_func = ast.AsyncFunctionDef(
-            name="__student_main__",
-            args=ast.arguments(
-                posonlyargs=[], args=[], vararg=None,
-                kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]
-            ),
-            body=tree.body if tree.body else [ast.Pass()],
-            decorator_list=[]
-        )
-        module = ast.Module(body=[async_func], type_ignores=[])
-        ensure_locations(module)
-
-        compiled = compile(module, filename="<student_code>", mode="exec")
+        wrapped_code = prepare_async_code(user_code)
         env = {"__name__": "__main__", "__async_input__": __async_input__}
-        exec(compiled, env)
+        exec(wrapped_code, env)
         await env["__student_main__"]()
 
         if my_run_id == current_run_id:
             window.setStatus("Execution finished.", "#4ade80")
     except SyntaxError as se:
         if my_run_id == current_run_id:
-            sys.stderr.write(f"SyntaxError on line {se.lineno}: {se.msg}\n")
+            line_num = (se.lineno - 1) if se.lineno and se.lineno > 1 else 1
+            sys.stderr.write(f"SyntaxError on line {line_num}: {se.msg}\n")
             window.setStatus("Syntax Error", "#f87171")
     except Exception:
         if my_run_id == current_run_id:
@@ -983,5 +975,7 @@ def on_run_click(event):
     aio.run(execute_user_code(event))
 
 run_btn.bind("click", on_run_click)
-  </script></body>
+  </script>
+
+</body>
 </html>
