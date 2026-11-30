@@ -9,6 +9,10 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
+// সুরক্ষা সীমা (Safety Limits)
+const EXECUTION_TIMEOUT_MS = 10000; // সর্বোচ্চ ১০ সেকেন্ড চলবে
+const MAX_OUTPUT_CHARS = 15000;     // সর্বোচ্চ ১৫,০০০ অক্ষর প্রিন্ট করতে পারবে
+
 // হেলথ চেক রুট (Render-এর জন্য)
 app.get("/", (req, res) => {
   res.send("Interactive Java Compiler Server is Running!");
@@ -17,15 +21,17 @@ app.get("/", (req, res) => {
 wss.on("connection", (ws) => {
   let javaProcess = null;
   let tempDir = null;
+  let executionTimer = null;
 
   ws.on("message", (message) => {
     try {
       const data = JSON.parse(message);
 
       if (data.type === "run") {
-        // আগের কোনো প্রসেস চললে বন্ধ করা
+        // আগের কোনো প্রসেস বা টাইমার চললে বন্ধ করা
+        if (executionTimer) clearTimeout(executionTimer);
         if (javaProcess) {
-          javaProcess.kill();
+          javaProcess.kill("SIGKILL");
         }
 
         // প্রতিটি রানের জন্য আলাদা টেম্পোরারি ফোল্ডার তৈরি
@@ -54,18 +60,53 @@ wss.on("connection", (ws) => {
             return;
           }
 
-          // ২. কম্পাইল সফল হলে প্রোগ্রাম রান করা (java)
-          javaProcess = spawn("java", ["-cp", tempDir, className]);
+          // ২. কম্পাইল সফল হলে প্রোগ্রাম রান করা (মেমোরি লিমিট -Xmx128m সহ)
+          javaProcess = spawn("java", ["-Xmx128m", "-cp", tempDir, className]);
+          
+          let totalOutputChars = 0;
+          let isKilledByGuard = false;
+
+          // টাইমআউট সেট করা (ইনফাইনাইট লুপ আটকাতে)
+          executionTimer = setTimeout(() => {
+            if (javaProcess && !isKilledByGuard) {
+              isKilledByGuard = true;
+              javaProcess.kill("SIGKILL");
+              ws.send(JSON.stringify({ 
+                type: "output", 
+                text: `\n\n⚠️ Time Limit Exceeded (${EXECUTION_TIMEOUT_MS / 1000}s): Possible Infinite Loop detected!\n` 
+              }));
+            }
+          }, EXECUTION_TIMEOUT_MS);
 
           javaProcess.stdout.on("data", (out) => {
-            ws.send(JSON.stringify({ type: "output", text: out.toString() }));
+            if (isKilledByGuard) return;
+
+            const chunk = out.toString();
+            totalOutputChars += chunk.length;
+
+            // আউটপুট ফ্লাড চেক (খুব বেশি প্রিন্ট হলে বন্ধ করা)
+            if (totalOutputChars > MAX_OUTPUT_CHARS) {
+              isKilledByGuard = true;
+              clearTimeout(executionTimer);
+              javaProcess.kill("SIGKILL");
+              ws.send(JSON.stringify({ 
+                type: "output", 
+                text: `\n\n⚠️ Output Limit Exceeded: Too much text printed (Infinite Loop)!\n` 
+              }));
+              return;
+            }
+
+            ws.send(JSON.stringify({ type: "output", text: chunk }));
           });
 
           javaProcess.stderr.on("data", (err) => {
-            ws.send(JSON.stringify({ type: "output", text: err.toString() }));
+            if (!isKilledByGuard) {
+              ws.send(JSON.stringify({ type: "output", text: err.toString() }));
+            }
           });
 
           javaProcess.on("close", () => {
+            clearTimeout(executionTimer);
             ws.send(JSON.stringify({ type: "exit" }));
             javaProcess = null;
             cleanup(tempDir);
@@ -84,7 +125,8 @@ wss.on("connection", (ws) => {
   });
 
   ws.on("close", () => {
-    if (javaProcess) javaProcess.kill();
+    if (executionTimer) clearTimeout(executionTimer);
+    if (javaProcess) javaProcess.kill("SIGKILL");
     cleanup(tempDir);
   });
 });
