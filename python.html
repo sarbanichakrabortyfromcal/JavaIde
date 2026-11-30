@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Python Editor</title>
+  <!-- Brython Engine -->
+  <script src="https://cdn.jsdelivr.net/npm/brython@3.12.4/brython.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/brython@3.12.4/brython_stdlib.js"></script>
+  <style>
+    html {
+      font-size: 16px !important;
+      -webkit-text-size-adjust: 100%;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f9;
+      color: #1f2937;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    .navbar {
+      background-color: #1e293b;
+      color: #ffffff;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid #334155;
+      z-index: 20;
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Dropdown Menu */
+    .menu-container {
+      position: relative;
+      display: inline-block;
+    }
+
+    .menu-btn {
+      background-color: #334155;
+      color: #ffffff;
+      border: 1px solid #475569;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .menu-btn:hover { background-color: #475569; }
+
+    .dropdown-content {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: 115%;
+      background-color: #ffffff;
+      min-width: 195px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      z-index: 600;
+      overflow: hidden;
+    }
+    .dropdown-content button {
+      color: #1e293b;
+      padding: 10px 14px;
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .dropdown-content button:hover {
+      background-color: #e0f2fe;
+      color: #0369a1;
+    }
+    .dropdown-content.show { display: block; }
+
+    .active-file-badge {
+      font-size: 0.8rem;
+      color: #93c5fd;
+      background-color: #0f172a;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid #334155;
+    }
+
+    /* Main Screen Action Buttons */
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-run {
+      background-color: #16a34a;
+      border: 1px solid #16a34a;
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-run:hover { background-color: #15803d; }
+    .btn-run:disabled { background-color: #64748b; border-color: #64748b; cursor: not-allowed; }
+
+    .btn-reset {
+      background-color: #475569;
+      border: 1px solid #64748b;
+      color: #ffffff;
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-reset:hover { background-color: #dc2626; border-color: #dc2626; }
+
+    /* Main Workspace */
+    .workspace {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+      padding: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #codeEditor {
+      flex: 2.2;
+      width: 100%;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background-color: #ffffff;
+      color: #0f172a;
+      resize: none;
+      tab-size: 4;
+    }
+    #codeEditor:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: -1px;
+    }
+
+    /* Interactive Terminal / Console */
+    .console-wrapper {
+      flex: 1.4;
+      display: flex;
+      flex-direction: column;
+      background-color: #0f172a;
+      color: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .console-header {
+      background-color: #1e293b;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #334155;
+    }
+
+    #outputPane {
+      flex: 1;
+      padding: 10px 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    #outputPane.error { color: #fca5a5; }
+    .err-text { color: #fca5a5; }
+
+    .terminal-input-bar {
+      display: flex;
+      align-items: center;
+      background-color: #1e293b;
+      border-top: 1px solid #334155;
+      padding: 4px 10px;
+    }
+    .terminal-prompt {
+      color: #22c55e;
+      font-family: Consolas, monospace;
+      font-weight: bold;
+      margin-right: 8px;
+    }
+    #terminalInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.9rem;
+      padding: 4px;
+      outline: none;
+    }
+
+    /* Semi-Transparent Floating Insert Code Overlay */
+    .snippets-overlay {
+      display: none;
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 280px;
+      max-width: calc(100% - 32px);
+      max-height: calc(100% - 32px);
+      background-color: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(37, 99, 235, 0.45);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
+      z-index: 300;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .snippets-overlay.open {
+      display: flex;
+    }
+
+    .snippets-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background-color: rgba(30, 41, 59, 0.9);
+      color: #ffffff;
+    }
+    .snippets-header h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .close-snippets-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: bold;
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close-snippets-btn:hover {
+      background-color: #dc2626;
+    }
+
+    .snippet-list {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+
+    .snippet-btn {
+      text-align: left;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.82rem;
+      padding: 7px 9px;
+      background-color: rgba(248, 250, 252, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      border-radius: 5px;
+      color: #0f172a;
+      font-weight: 500;
+      cursor: pointer;
+      word-break: break-word;
+    }
+    .snippet-btn:hover, .snippet-btn:active {
+      background-color: rgba(224, 242, 254, 0.9);
+      border-color: #2563eb;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.45);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background-color: #ffffff;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h3 { font-size: 1rem; font-weight: 600; }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      font-size: 1.3rem;
+      cursor: pointer;
+      color: #64748b;
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-body label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .modal-body input {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 0.9rem;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      background-color: #f8fafc;
+      gap: 10px;
+    }
+
+    .btn-small {
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .btn-small.primary {
+      background-color: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+
+    /* ডেস্কটপ ও ল্যাপটপের জন্য স্ক্রিন সাইজ ফিক্স করা */
+    @media (min-width: 768px) {
+      body {
+        height: 540px !important;
+        max-height: 540px !important;
+        overflow: hidden;
+      }
+
+      .workspace {
+        height: calc(540px - 48px);
+        padding: 8px 12px;
+        gap: 8px;
+      }
+
+      #codeEditor {
+        flex: 1.6;
+        min-height: 0;
+      }
+
+      .console-wrapper {
+        flex: 1;
+        min-height: 0;
+      }
+    }
+  </style>
+</head>
+<body onload="brython()">
+
+  <!-- Top Bar -->
+  <header class="navbar">
+    <div class="nav-left">
+      <div class="menu-container">
+        <button type="button" class="menu-btn" onclick="toggleMenu()">☰ Menu</button>
+        <div id="mainDropdown" class="dropdown-content">
+          <button type="button" onclick="openSnippetsOverlay()">🧩 Insert Code</button>
+          <button type="button" onclick="openVariablesModal()">🔤 List of Variables</button>
+          <button type="button" onclick="openSaveModal()">💾 Save to Drive</button>
+          <button type="button" onclick="openFilesModal()">📂 Saved Files</button>
+          <button type="button" onclick="copyCode()">📋 Copy Code</button>
+        </div>
+      </div>
+      <span id="fileBadge" class="active-file-badge">OLD / main.py</span>
+    </div>
+
+    <div class="nav-right">
+      <button type="button" id="runBtn" class="btn-run">▶ Run</button>
+      <button type="button" class="btn-reset" onclick="resetEditor()">↺ Reset</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <textarea id="codeEditor" spellcheck="false"></textarea>
+
+    <div class="console-wrapper">
+      <div class="console-header">
+        <span>Interactive Console Output</span>
+        <span id="statusBar">Ready</span>
+      </div>
+      <div id="outputPane">Output will appear here when you click "Run".</div>
+      <div class="terminal-input-bar">
+        <span class="terminal-prompt">&gt;</span>
+        <input type="text" id="terminalInput" placeholder="Type input here and press Enter when program asks..." disabled>
+      </div>
+    </div>
+
+    <!-- Semi-Transparent Floating Insert Code Box -->
+    <aside id="snippetsOverlay" class="snippets-overlay">
+      <div class="snippets-header">
+        <h2>Insert Code</h2>
+        <button type="button" class="close-snippets-btn" onclick="closeSnippetsOverlay()" title="Close">&times;</button>
+      </div>
+      <div id="snippetList" class="snippet-list"></div>
+    </aside>
+  </main>
+
+  <!-- Save File Modal -->
+  <div id="saveModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'saveModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Save Python File to Google Drive</h3>
+        <button type="button" class="modal-close" onclick="closeModal('saveModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label>
+          Folder Name:
+          <input type="text" id="studentFolder" placeholder="e.g. CLASS10A" value="OLD">
+        </label>
+        <label>
+          File Name:
+          <input type="text" id="fileName" placeholder="main.py" value="main.py">
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-small" onclick="closeModal('saveModal')">Cancel</button>
+        <button type="button" class="btn-small primary" onclick="confirmSaveFile()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Files Modal -->
+  <div id="filesModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'filesModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Saved Files (Google Drive)</h3>
+        <button type="button" class="modal-close" onclick="closeModal('filesModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:8px; margin-bottom:6px;">
+          <input type="text" id="openFolderInput" value="OLD" placeholder="Folder Name" style="flex:1; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;">
+          <button type="button" class="btn-small primary" onclick="fetchFilesList()">Refresh</button>
+        </div>
+        <div id="filesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- List of Variables Modal -->
+  <div id="variablesModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'variablesModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>List of Variables</h3>
+        <button type="button" class="modal-close" onclick="closeModal('variablesModal')">&times;</button>
+      </div>
+      <div id="variablesList" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- UI, Snippets, and Google Drive Logic -->
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9CzWxZlwIVURX9aONNH32ZFzco7gO0qmY_6QJJVH7_mMaE_bL97Een6Po4btPFbr54g/exec";
+
+    var DEFAULT_CODE =
+      'n = int(input("Enter a number: "))\n' +
+      'print("You entered:", n)\n';
+
+    var SNIPPETS = [
+      { label: 'print()', code: 'print()' },
+      { label: 'n = int(input("Enter a number: "))', code: 'n = int(input("Enter a number: "))\n' },
+      { label: 'x = float(input("Enter a decimal: "))', code: 'x = float(input("Enter a decimal: "))\n' },
+      { label: 's = input("Enter a string: ")', code: 's = input("Enter a string: ")\n' },
+      { label: 'if ... else:', code: 'if :\n    \nelse:\n    \n' },
+      { label: 'if ... elif ... else:', code: 'if :\n    \nelif :\n    \nelse:\n    \n' },
+      { label: 'for i in range(n):', code: 'for i in range(n):\n    \n' },
+      { label: 'for i in range(1, n + 1):', code: 'for i in range(1, n + 1):\n    \n' },
+      { label: 'while condition:', code: 'while :\n    \n' },
+      { label: 'lst = [] (Empty List)', code: 'lst = []\n' },
+      { label: 'lst.append()', code: 'lst.append()\n' },
+      { label: 'len()', code: 'len()' },
+      { label: 'def my_func():', code: 'def my_func():\n    \n' },
+      { label: 'import math', code: 'import math\n' },
+      { label: 'import random', code: 'import random\n' },
+      { label: 'f"Result: {}"', code: 'f"Result: {}"' }
+    ];
+
+    var editor = document.getElementById('codeEditor');
+    var statusBar = document.getElementById('statusBar');
+    var outputPane = document.getElementById('outputPane');
+    var terminalInput = document.getElementById('terminalInput');
+
+    // Interactive Input Bridge between Brython and Terminal Bar
+    window.inputResolve = null;
+    window.cancelPythonRun = null;
+
+    window.requestTerminalInput = function(promptText) {
+      if (promptText) {
+        outputPane.textContent += String(promptText);
+        outputPane.scrollTop = outputPane.scrollHeight;
+      }
+      setStatus('Waiting for input...', '#facc15');
+      terminalInput.disabled = false;
+      terminalInput.focus();
+      return new Promise(function(resolve) {
+        window.inputResolve = resolve;
+      });
+    };
+
+    function init() {
+      editor.value = DEFAULT_CODE;
+      renderSnippets();
+
+      // Tab key = 4 spaces
+      editor.addEventListener('keydown', function (e) {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          insertAtCursor('    ');
+        }
+      });
+
+      // Enter key in terminal bar sends value to Python input()
+      terminalInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && window.inputResolve) {
+          var val = this.value;
+          this.value = '';
+          this.disabled = true;
+          outputPane.textContent += val + '\n';
+          outputPane.scrollTop = outputPane.scrollHeight;
+          setStatus('Running...', '#4ade80');
+          var resolveFn = window.inputResolve;
+          window.inputResolve = null;
+          resolveFn(val);
+        }
+      });
+    }
+
+    function toggleMenu() {
+      document.getElementById('mainDropdown').classList.toggle('show');
+    }
+
+    window.addEventListener('click', function (e) {
+      if (!e.target.matches('.menu-btn')) {
+        var dropdown = document.getElementById('mainDropdown');
+        if (dropdown.classList.contains('show')) {
+          dropdown.classList.remove('show');
+        }
+      }
+    });
+
+    function openSnippetsOverlay() {
+      document.getElementById('snippetsOverlay').classList.add('open');
+    }
+
+    function closeSnippetsOverlay() {
+      document.getElementById('snippetsOverlay').classList.remove('open');
+    }
+
+    function renderSnippets() {
+      var container = document.getElementById('snippetList');
+      container.innerHTML = '';
+      SNIPPETS.forEach(function (item) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'snippet-btn';
+        btn.textContent = item.label;
+        btn.onclick = function () {
+          insertAtCursor(item.code);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function insertAtCursor(text) {
+      var start = editor.selectionStart;
+      var end = editor.selectionEnd;
+      var value = editor.value;
+      editor.value = value.substring(0, start) + text + value.substring(end);
+      editor.selectionStart = editor.selectionEnd = start + text.length;
+      editor.focus();
+    }
+
+    function setStatus(message, color) {
+      statusBar.textContent = message;
+      statusBar.style.color = color || '#94a3b8';
+    }
+
+    function resetEditor() {
+      if (window.cancelPythonRun) {
+        window.cancelPythonRun();
+      }
+      window.inputResolve = null;
+      terminalInput.value = '';
+      terminalInput.disabled = true;
+      document.getElementById('runBtn').disabled = false;
+      setStatus('Editor reset.', '#94a3b8');
+      editor.value = DEFAULT_CODE;
+      outputPane.className = '';
+      outputPane.textContent = 'Output will appear here when you click "Run".';
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(editor.value).then(function () {
+        setStatus('Code copied to clipboard!', '#4ade80');
+      });
+    }
+
+    function openVariablesModal() {
+      var code = editor.value;
+      var listEl = document.getElementById('variablesList');
+      listEl.innerHTML = '';
+
+      var keywords = {
+        'if':1, 'elif':1, 'else':1, 'for':1, 'while':1, 'def':1, 'class':1,
+        'return':1, 'import':1, 'from':1, 'as':1, 'True':1, 'False':1, 'None':1,
+        'and':1, 'or':1, 'not':1, 'in':1, 'is':1, 'try':1, 'except':1, 'print':1, 'input':1
+      };
+
+      var seen = {};
+      var vars = [];
+
+      // Match variable assignments (e.g. x = 10) and loop variables (e.g. for i in ...)
+      var assignRegex = /^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\+|-|\*|\/|%)?=(?!=)/gm;
+      var forRegex = /\bfor\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+in\b/g;
+      var match;
+
+      while ((match = assignRegex.exec(code)) !== null) {
+        var name = match[1];
+        if (!keywords[name] && !seen[name]) {
+          seen[name] = true;
+          vars.push(name);
+        }
+      }
+
+      while ((match = forRegex.exec(code)) !== null) {
+        var loopVar = match[1];
+        if (!keywords[loopVar] && !seen[loopVar]) {
+          seen[loopVar] = true;
+          vars.push(loopVar);
+        }
+      }
+
+      if (vars.length === 0) {
+        listEl.innerHTML = '<div>No variables detected.</div>';
+      } else {
+        vars.forEach(function (vName) {
+          var row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = '<span>' + vName + '</span>';
+
+          var insertBtn = document.createElement('button');
+          insertBtn.type = 'button';
+          insertBtn.className = 'btn-small primary';
+          insertBtn.textContent = 'Insert';
+          insertBtn.onclick = function () {
+            insertAtCursor(vName);
+            closeModal('variablesModal');
+          };
+
+          row.appendChild(insertBtn);
+          listEl.appendChild(row);
+        });
+      }
+
+      document.getElementById('variablesModal').classList.add('open');
+    }
+
+    async function callAppsScript(payload) {
+      const response = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const text = await response.text();
+      return JSON.parse(text);
+    }
+
+    function openSaveModal() {
+      document.getElementById('saveModal').classList.add('open');
+    }
+
+    async function confirmSaveFile() {
+      var folder = document.getElementById('studentFolder').value.trim() || 'OLD';
+      var fileName = document.getElementById('fileName').value.trim() || 'main.py';
+      var code = editor.value;
+
+      closeModal('saveModal');
+      setStatus('Saving to Drive...', '#facc15');
+
+      try {
+        var res = await callAppsScript({ action: 'save', folder: folder, fileName: fileName, code: code });
+        document.getElementById('fileBadge').textContent = folder + ' / ' + fileName;
+        setStatus(res.message || 'Saved successfully!', '#4ade80');
+      } catch (err) {
+        setStatus('Save failed!', '#f87171');
+      }
+    }
+
+    function openFilesModal() {
+      document.getElementById('openFolderInput').value = document.getElementById('studentFolder').value;
+      document.getElementById('filesModal').classList.add('open');
+      fetchFilesList();
+    }
+
+    async function fetchFilesList() {
+      var folder = document.getElementById('openFolderInput').value.trim() || 'OLD';
+      var listEl = document.getElementById('filesList');
+      listEl.innerHTML = '<div>Loading files...</div>';
+
+      try {
+        var res = await callAppsScript({ action: 'listFiles', folder: folder });
+        listEl.innerHTML = '';
+        if (!res.files || res.files.length === 0) {
+          listEl.innerHTML = '<div>No saved files found in folder: ' + folder + '</div>';
+          return;
+        }
+        res.files.forEach(function (f) {
+          var row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = '<div><div>' + f.name + '</div><div style="font-size:0.75rem; color:#64748b;">' + (f.updated || '') + '</div></div>';
+
+          var loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'btn-small primary';
+          loadBtn.textContent = 'Load';
+          loadBtn.onclick = function () { loadSavedFile(f.id, f.name, folder); };
+
+          row.appendChild(loadBtn);
+          listEl.appendChild(row);
+        });
+      } catch (err) {
+        listEl.innerHTML = '<div style="color:#dc2626;">Error loading files.</div>';
+      }
+    }
+
+    async function loadSavedFile(fileId, fileName, folder) {
+      setStatus('Loading file...', '#facc15');
+      try {
+        var res = await callAppsScript({ action: 'loadFile', fileId: fileId });
+        document.getElementById('studentFolder').value = folder;
+        document.getElementById('fileName').value = fileName;
+        document.getElementById('fileBadge').textContent = folder + ' / ' + fileName;
+        editor.value = res.code || res.content;
+        closeModal('filesModal');
+        setStatus('Loaded ' + fileName, '#4ade80');
+      } catch (err) {
+        setStatus('Load failed!', '#f87171');
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function closeModalOnBackdrop(event, id) {
+      if (event.target.id === id) closeModal(id);
+    }
+
+    init();
+  </script>
+
+  <!-- Brython Execution Engine with Async Terminal Input Support -->
+  <script type="text/python">
+import sys
+import ast
+import traceback
+from browser import document, window, aio
+
+output_pane = document["outputPane"]
+run_btn = document["runBtn"]
+terminal_input = document["terminalInput"]
+
+class ConsoleStdout:
+    def write(self, text):
+        output_pane.textContent += str(text)
+        output_pane.scrollTop = output_pane.scrollHeight
+    def flush(self):
+        pass
+
+class ConsoleStderr:
+    def write(self, text):
+        span = document.createElement("span")
+        span.className = "err-text"
+        span.textContent = str(text)
+        output_pane <= span
+        output_pane.scrollTop = output_pane.scrollHeight
+    def flush(self):
+        pass
+
+sys.stdout = ConsoleStdout()
+sys.stderr = ConsoleStderr()
+
+# Transform user's input() calls to await async_input() so the bottom terminal bar works seamlessly
+class AsyncInputTransformer(ast.NodeTransformer):
+    def __init__(self):
+        self.user_funcs = set()
+
+    def visit_FunctionDef(self, node):
+        self.user_funcs.add(node.name)
+        self.generic_visit(node)
+        # Convert user functions that contain await into async functions
+        has_await = any(isinstance(n, ast.Await) for n in ast.walk(node))
+        if has_await:
+            return ast.AsyncFunctionDef(
+                name=node.name,
+                args=node.args,
+                body=node.body,
+                decorator_list=node.decorator_list,
+                returns=node.returns
+            )
+        return node
+
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        if isinstance(node.func, ast.Name):
+            if node.func.id == "input":
+                new_call = ast.Call(
+                    func=ast.Name(id="__async_input__", ctx=ast.Load()),
+                    args=node.args,
+                    keywords=node.keywords
+                )
+                return ast.Await(value=new_call)
+            elif node.func.id in self.user_funcs:
+                return ast.Await(value=node)
+        return node
+
+async def __async_input__(prompt=""):
+    return await window.requestTerminalInput(prompt)
+
+current_run_id = 0
+
+def cancel_run():
+    global current_run_id
+    current_run_id += 1
+
+window.cancelPythonRun = cancel_run
+
+async def execute_user_code(event):
+    global current_run_id
+    current_run_id += 1
+    my_run_id = current_run_id
+
+    window.closeSnippetsOverlay()
+    output_pane.className = ""
+    output_pane.innerHTML = ""
+    run_btn.disabled = True
+    terminal_input.disabled = True
+    window.setStatus("Running...", "#4ade80")
+
+    user_code = document["codeEditor"].value
+
+    try:
+        tree = ast.parse(user_code, filename="<student_code>", mode="exec")
+        transformer = AsyncInputTransformer()
+        tree = transformer.visit(tree)
+        ast.fix_missing_locations(tree)
+
+        # Wrap transformed code inside an async runner function
+        async_func = ast.AsyncFunctionDef(
+            name="__student_main__",
+            args=ast.arguments(
+                posonlyargs=[], args=[], vararg=None,
+                kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]
+            ),
+            body=tree.body if tree.body else [ast.Pass()],
+            decorator_list=[]
+        )
+        module = ast.Module(body=[async_func], type_ignores=[])
+        ast.fix_missing_locations(module)
+
+        compiled = compile(module, filename="<student_code>", mode="exec")
+        env = {"__name__": "__main__", "__async_input__": __async_input__}
+        exec(compiled, env)
+        await env["__student_main__"]()
+
+        if my_run_id == current_run_id:
+            window.setStatus("Execution finished.", "#4ade80")
+    except SyntaxError as se:
+        if my_run_id == current_run_id:
+            sys.stderr.write(f"SyntaxError on line {se.lineno}: {se.msg}\n")
+            window.setStatus("Syntax Error", "#f87171")
+    except Exception:
+        if my_run_id == current_run_id:
+            traceback.print_exc()
+            window.setStatus("Execution error", "#f87171")
+    finally:
+        if my_run_id == current_run_id:
+            run_btn.disabled = False
+            terminal_input.disabled = True
+            window.inputResolve = None
+
+def on_run_click(event):
+    aio.run(execute_user_code(event))
+
+run_btn.bind("click", on_run_click)
+  </script>
+</body>
+</html>
