@@ -10,7 +10,7 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
 // সুরক্ষা সীমা (Safety Limits)
-const EXECUTION_TIMEOUT_MS = 10000; // সর্বোচ্চ ১০ সেকেন্ড চলবে
+const EXECUTION_TIMEOUT_MS = 20000; // সর্বোচ্চ ১০ সেকেন্ড চলবে
 const MAX_OUTPUT_CHARS = 15000;     // সর্বোচ্চ ১৫,০০০ অক্ষর প্রিন্ট করতে পারবে
 
 // হেলথ চেক রুট (Render-এর জন্য)
