@@ -3,388 +3,891 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Java Editor</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body { background-color: #1e1e1e; color: #d4d4d4; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    html {
+      font-size: 16px !important;
+      -webkit-text-size-adjust: 100%;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f9;
+      color: #1f2937;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
 
     /* Top Bar */
     .navbar {
+      background-color: #1e293b;
+      color: #ffffff;
+      padding: 8px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background-color: #252526;
-      padding: 8px 14px;
-      border-bottom: 1px solid #3c3c3c;
+      gap: 8px;
+      border-bottom: 1px solid #334155;
+      z-index: 20;
     }
 
-    /* Menu Dropdown */
-    .menu-container { position: relative; display: inline-block; }
-    .menu-btn {
-      background-color: #333333;
-      color: #ffffff;
-      border: 1px solid #454545;
-      padding: 6px 12px;
-      font-size: 14px;
-      border-radius: 4px;
-      cursor: pointer;
+    .nav-left {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .menu-btn:hover { background-color: #444444; }
+
+    /* Dropdown Menu */
+    .menu-container {
+      position: relative;
+      display: inline-block;
+    }
+
+    .menu-btn {
+      background-color: #334155;
+      color: #ffffff;
+      border: 1px solid #475569;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .menu-btn:hover { background-color: #475569; }
 
     .dropdown-content {
       display: none;
       position: absolute;
       left: 0;
-      top: 110%;
-      background-color: #2d2d30;
-      min-width: 175px;
-      box-shadow: 0px 8px 16px rgba(0,0,0,0.6);
-      border: 1px solid #454545;
-      border-radius: 4px;
-      z-index: 100;
+      top: 115%;
+      background-color: #ffffff;
+      min-width: 195px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      z-index: 600;
+      overflow: hidden;
     }
     .dropdown-content button {
-      color: #e0e0e0;
+      color: #1e293b;
       padding: 10px 14px;
       display: block;
       width: 100%;
       text-align: left;
       background: none;
       border: none;
-      font-size: 14px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.875rem;
+      font-weight: 500;
       cursor: pointer;
     }
-    .dropdown-content button:hover { background-color: #094771; color: #ffffff; }
-    .show { display: block; }
+    .dropdown-content button:hover {
+      background-color: #e0f2fe;
+      color: #0369a1;
+    }
+    .dropdown-content.show { display: block; }
 
-    .file-info { font-size: 13px; color: #9cdcfe; margin-left: 12px; font-weight: 500; }
-
-    /* Main Screen Action Buttons (Run & Reset Only) */
-    .action-buttons { display: flex; gap: 8px; align-items: center; }
-    .btn-run {
-      background-color: #28a745;
-      color: white;
-      border: none;
-      padding: 6px 14px;
-      font-size: 14px;
-      font-weight: bold;
+    .active-file-badge {
+      font-size: 0.8rem;
+      color: #93c5fd;
+      background-color: #0f172a;
+      padding: 4px 8px;
       border-radius: 4px;
+      border: 1px solid #334155;
+    }
+
+    /* Main Screen Action Buttons */
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-run {
+      background-color: #16a34a;
+      border: 1px solid #16a34a;
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 0.88rem;
+      font-weight: 600;
       cursor: pointer;
     }
-    .btn-run:hover { background-color: #218838; }
-    .btn-run:disabled { background-color: #555555; cursor: not-allowed; }
+    .btn-run:hover { background-color: #15803d; }
+    .btn-run:disabled { background-color: #64748b; border-color: #64748b; cursor: not-allowed; }
 
     .btn-reset {
-      background-color: #444444;
-      color: #e0e0e0;
-      border: 1px solid #5a5a5a;
-      padding: 6px 12px;
-      font-size: 14px;
-      border-radius: 4px;
+      background-color: #475569;
+      border: 1px solid #64748b;
+      color: #ffffff;
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 0.88rem;
+      font-weight: 500;
       cursor: pointer;
     }
-    .btn-reset:hover { background-color: #c82333; color: white; border-color: #bd2130; }
+    .btn-reset:hover { background-color: #dc2626; border-color: #dc2626; }
 
-    /* Workspace */
-    .editor-container { flex: 1; display: flex; flex-direction: column; padding: 8px; gap: 8px; overflow: hidden; }
-    textarea {
-      width: 100%;
-      background-color: #1e1e1e;
-      color: #d4d4d4;
-      border: 1px solid #3c3c3c;
-      border-radius: 4px;
+    /* Main Workspace */
+    .workspace {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
       padding: 10px;
-      font-family: 'Consolas', 'Courier New', monospace;
-      font-size: 15px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #codeEditor {
+      flex: 2.2;
+      width: 100%;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background-color: #ffffff;
+      color: #0f172a;
       resize: none;
+      tab-size: 4;
+    }
+    #codeEditor:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: -1px;
+    }
+
+    /* Interactive Terminal / Console */
+    .console-wrapper {
+      flex: 1.4;
+      display: flex;
+      flex-direction: column;
+      background-color: #0f172a;
+      color: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .console-header {
+      background-color: #1e293b;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #334155;
+    }
+
+    #outputPane {
+      flex: 1;
+      padding: 10px 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    #outputPane.error { color: #fca5a5; }
+
+    .terminal-input-bar {
+      display: flex;
+      align-items: center;
+      background-color: #1e293b;
+      border-top: 1px solid #334155;
+      padding: 4px 10px;
+    }
+    .terminal-prompt {
+      color: #22c55e;
+      font-family: Consolas, monospace;
+      font-weight: bold;
+      margin-right: 8px;
+    }
+    #terminalInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.9rem;
+      padding: 4px;
       outline: none;
     }
-    textarea:focus { border-color: #007acc; }
-    #codeEditor { flex: 3; line-height: 1.5; tab-size: 4; }
 
-    /* Input & Output Area */
-    .io-section { flex: 1.6; display: flex; gap: 8px; min-height: 120px; }
-    .io-box { flex: 1; display: flex; flex-direction: column; }
-    .io-label { font-size: 12px; color: #aaaaaa; margin-bottom: 4px; font-weight: 600; }
-    #userInput, #consoleOutput { flex: 1; font-size: 14px; background-color: #252526; }
-    #consoleOutput { color: #ce9178; }
-
-    /* Responsive layout for mobile phones */
-    @media (max-width: 600px) {
-      .io-section { flex-direction: column; flex: 2; }
+    /* Semi-Transparent Floating Insert Code Overlay */
+    .snippets-overlay {
+      display: none;
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 280px;
+      max-width: calc(100% - 32px);
+      max-height: calc(100% - 32px);
+      background-color: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(37, 99, 235, 0.45);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
+      z-index: 300;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .snippets-overlay.open {
+      display: flex;
     }
 
-    /* Popup Modals */
-    .modal {
+    .snippets-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background-color: rgba(30, 41, 59, 0.9);
+      color: #ffffff;
+    }
+    .snippets-header h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .close-snippets-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: bold;
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close-snippets-btn:hover {
+      background-color: #dc2626;
+    }
+
+    .snippet-list {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+
+    .snippet-btn {
+      text-align: left;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.82rem;
+      padding: 7px 9px;
+      background-color: rgba(248, 250, 252, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      border-radius: 5px;
+      color: #0f172a;
+      font-weight: 500;
+      cursor: pointer;
+      word-break: break-word;
+    }
+    .snippet-btn:hover, .snippet-btn:active {
+      background-color: rgba(224, 242, 254, 0.9);
+      border-color: #2563eb;
+    }
+
+    /* Modals */
+    .modal-backdrop {
       display: none;
       position: fixed;
-      z-index: 200;
-      left: 0; top: 0;
-      width: 100%; height: 100%;
-      background-color: rgba(0,0,0,0.65);
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.45);
+      align-items: center;
       justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background-color: #ffffff;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
       align-items: center;
     }
-    .modal-content {
-      background-color: #252526;
-      padding: 20px;
-      border: 1px solid #454545;
-      border-radius: 6px;
-      width: 90%;
-      max-width: 400px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    .modal-header h3 { font-size: 1rem; font-weight: 600; }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      font-size: 1.3rem;
+      cursor: pointer;
+      color: #64748b;
     }
-    .modal-content h3 { margin-bottom: 12px; font-size: 16px; color: #ffffff; }
-    .modal-content input {
-      width: 100%; padding: 8px 10px; margin-bottom: 14px;
-      background: #1e1e1e; border: 1px solid #454545; color: white; border-radius: 4px; font-size: 14px;
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
-    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
-    .file-list { max-height: 200px; overflow-y: auto; margin-bottom: 14px; border: 1px solid #3c3c3c; border-radius: 4px; }
-    .file-item { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #333; font-size: 14px; }
-    .file-item:hover { background-color: #094771; color: white; }
+
+    .modal-body label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .modal-body input {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 0.9rem;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      background-color: #f8fafc;
+      gap: 10px;
+    }
+
+    .btn-small {
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .btn-small.primary {
+      background-color: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+
+    /* ডেস্কটপ ও ল্যাপটপের জন্য স্ক্রিন সাইজ ফিক্স করা */
+    @media (min-width: 768px) {
+      body {
+        height: 540px !important;
+        max-height: 540px !important;
+        overflow: hidden;
+      }
+
+      .workspace {
+        height: calc(540px - 48px);
+        padding: 8px 12px;
+        gap: 8px;
+      }
+
+      #codeEditor {
+        flex: 1.6;
+        min-height: 0;
+      }
+
+      .console-wrapper {
+        flex: 1;
+        min-height: 0;
+      }
+    }
   </style>
 </head>
 <body>
 
-  <!-- Top Navigation Bar -->
-  <div class="navbar">
-    <div style="display: flex; align-items: center;">
+  <!-- Top Bar -->
+  <header class="navbar">
+    <div class="nav-left">
       <div class="menu-container">
-        <button class="menu-btn" onclick="toggleMenu()">☰ Menu</button>
-        <div id="fileMenu" class="dropdown-content">
-          <button onclick="newFile()">📄 New File</button>
-          <button onclick="openFileModal()">📂 Open File</button>
-          <button onclick="saveFileModal()">💾 Save File</button>
+        <button type="button" class="menu-btn" onclick="toggleMenu()">☰ Menu</button>
+        <div id="mainDropdown" class="dropdown-content">
+          <button type="button" onclick="openSnippetsOverlay()">🧩 Insert Code</button>
+          <button type="button" onclick="openVariablesModal()">🔤 List of Variables</button>
+          <button type="button" onclick="openSaveModal()">💾 Save to Drive</button>
+          <button type="button" onclick="openFilesModal()">📂 Saved Files</button>
+          <button type="button" onclick="copyCode()">📋 Copy Code</button>
         </div>
       </div>
-      <span id="currentFileName" class="file-info">Main.java</span>
+      <span id="fileBadge" class="active-file-badge">OLD / MyClass.java</span>
     </div>
 
-    <!-- Main Screen Buttons: Run & Reset -->
-    <div class="action-buttons">
-      <button id="runBtn" class="btn-run" onclick="runCode()">▶ Run</button>
-      <button class="btn-reset" onclick="resetEditor()">↺ Reset</button>
+    <div class="nav-right">
+      <button type="button" id="runBtn" class="btn-run" onclick="runInCompiler()">▶ Run</button>
+      <button type="button" class="btn-reset" onclick="resetEditor()">↺ Reset</button>
     </div>
-  </div>
+  </header>
 
-  <!-- Editor and I/O Area -->
-  <div class="editor-container">
-    <textarea id="codeEditor" spellcheck="false">public class Main {
-    public static void main(String[] args) {
-        System.out.println("Hello, Java!");
-    }
-}</textarea>
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <textarea id="codeEditor" spellcheck="false"></textarea>
 
-    <div class="io-section">
-      <div class="io-box">
-        <span class="io-label">Standard Input (Scanner):</span>
-        <textarea id="userInput" placeholder="Enter inputs here (separated by space or new line)..."></textarea>
+    <div class="console-wrapper">
+      <div class="console-header">
+        <span>Interactive Console Output</span>
+        <span id="statusBar">Ready</span>
       </div>
-      <div class="io-box">
-        <span class="io-label">Console Output:</span>
-        <textarea id="consoleOutput" readonly placeholder="Output will appear here..."></textarea>
+      <div id="outputPane">Output will appear here when you click "Run".</div>
+      <div class="terminal-input-bar">
+        <span class="terminal-prompt">&gt;</span>
+        <input type="text" id="terminalInput" placeholder="Type input here and press Enter when program asks..." disabled>
       </div>
     </div>
-  </div>
+
+    <!-- Semi-Transparent Floating Insert Code Box -->
+    <aside id="snippetsOverlay" class="snippets-overlay">
+      <div class="snippets-header">
+        <h2>Insert Code</h2>
+        <button type="button" class="close-snippets-btn" onclick="closeSnippetsOverlay()" title="Close">&times;</button>
+      </div>
+      <div id="snippetList" class="snippet-list"></div>
+    </aside>
+  </main>
 
   <!-- Save File Modal -->
-  <div id="saveModal" class="modal">
-    <div class="modal-content">
-      <h3>Save Java File</h3>
-      <input type="text" id="saveFileNameInput" placeholder="Enter file name (e.g., PrimeCheck.java)">
+  <div id="saveModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'saveModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Save Java File to Google Drive</h3>
+        <button type="button" class="modal-close" onclick="closeModal('saveModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label>
+          Folder Name:
+          <input type="text" id="studentFolder" placeholder="e.g. CLASS10A" value="OLD">
+        </label>
+        <label>
+          File Name:
+          <input type="text" id="fileName" placeholder="MyClass.java" value="MyClass.java">
+        </label>
+      </div>
       <div class="modal-footer">
-        <button class="btn-reset" onclick="closeModals()">Cancel</button>
-        <button class="btn-run" onclick="confirmSaveFile()">Save</button>
+        <button type="button" class="btn-small" onclick="closeModal('saveModal')">Cancel</button>
+        <button type="button" class="btn-small primary" onclick="confirmSaveFile()">Save</button>
       </div>
     </div>
   </div>
 
-  <!-- Open File Modal -->
-  <div id="openModal" class="modal">
-    <div class="modal-content">
-      <h3>Open Saved File</h3>
-      <div id="savedFilesList" class="file-list"></div>
-      <div class="modal-footer">
-        <button class="btn-reset" onclick="closeModals()">Close</button>
+  <!-- Saved Files Modal -->
+  <div id="filesModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'filesModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Saved Java Files (Google Drive)</h3>
+        <button type="button" class="modal-close" onclick="closeModal('filesModal')">&times;</button>
       </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:8px; margin-bottom:6px;">
+          <input type="text" id="openFolderInput" value="OLD" placeholder="Folder Name" style="flex:1; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;">
+          <button type="button" class="btn-small primary" onclick="fetchFilesList()">Refresh</button>
+        </div>
+        <div id="filesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- List of Variables Modal -->
+  <div id="variablesModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'variablesModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>List of Variables</h3>
+        <button type="button" class="modal-close" onclick="closeModal('variablesModal')">&times;</button>
+      </div>
+      <div id="variablesList" class="modal-body"></div>
     </div>
   </div>
 
   <script>
-    // আপনার Apps Script Web App URL নিচে বসান
-    const SCRIPT_URL = "আপনার_APPS_SCRIPT_WEB_APP_URL_এখানে_বসান";
+    const RENDER_WS_URL = "wss://javaide-2.onrender.com";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9CzWxZlwIVURX9aONNH32ZFzco7gO0qmY_6QJJVH7_mMaE_bL97Een6Po4btPFbr54g/exec";
 
-    const defaultTemplate = `public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}`;
+    var DEFAULT_CODE =
+      'import java.util.*;\n\n' +
+      'public class MyClass {\n' +
+      '    public static void main(String[] args) {\n' +
+      '        Scanner sc = new Scanner(System.in);\n' +
+      '        System.out.print("Enter a number: ");\n' +
+      '        int n = sc.nextInt();\n' +
+      '        System.out.println("You entered: " + n);\n' +
+      '    }\n' +
+      '}\n';
 
-    // Tab key সাপোর্ট যুক্ত করা হলো যাতে কোড লেখার সময় Tab চাপলে পরের ফিল্ডে চলে না যায়
-    document.getElementById("codeEditor").addEventListener("keydown", function(e) {
-      if (e.key === "Tab") {
-        e.preventDefault();
-        const start = this.selectionStart;
-        const end = this.selectionEnd;
-        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
-        this.selectionStart = this.selectionEnd = start + 4;
+    var SNIPPETS = [
+      { label: 'System.out.println();', code: 'System.out.println();' },
+      { label: 'import java.util.*;', code: 'import java.util.*;\n' },
+      { label: 'Scanner sc=new Scanner(System.in);', code: 'Scanner sc=new Scanner(System.in);\n' },
+      { label: 'Enter a number:', code: 'System.out.println("Enter a number:");\n' },
+      { label: 'Enter two numbers:', code: 'System.out.println("Enter two numbers:");\n' },
+      { label: 'Enter the last term:', code: 'System.out.println("Enter the last term:");\n' },
+      { label: '=sc.nextInt();', code: '=sc.nextInt();\n' },
+      { label: '=sc.nextDouble();', code: '=sc.nextDouble();\n' },
+      { label: '=sc.next().charAt(0);', code: '=sc.next().charAt(0);\n' },
+      { label: 'int[] a=new int[10];', code: 'int[] a=new int[10];\n' },
+      { label: 'int[][] a=new int[10][10];', code: 'int[][] a=new int[10][10];\n' },
+      { label: 'MyClass obj=new MyClass();', code: 'MyClass obj=new MyClass();\n' },
+      { label: 'for(..array loop..);', code: 'for(int i=0; i<a.length; i++) {\n    \n}\n' },
+      { label: 'for(..array nested loop..);', code: 'for(int i=0; i<r; i++) {\n    for(int j=0; j<c; j++) {\n        \n    }\n}\n' },
+      { label: 'for(..String loop..);', code: 'for(int i=0; i<str.length(); i++) {\n    \n}\n' },
+      { label: 'String[] s=new String[10];', code: 'String[] s=new String[10];\n' },
+      { label: 'String[] s=new String[n];', code: 'String[] s=new String[n];\n' },
+      { label: 'for(.. int array input loop..);', code: 'for(int i=0; i<n; i++) {\n    a[i]=sc.nextInt();\n}\n' },
+      { label: 'int', code: 'int ' },
+      { label: '=', code: ' = ' },
+      { label: 'String str=sc.nextLine();', code: 'String str=sc.nextLine();\n' },
+      { label: 'char', code: 'char ' },
+      { label: 'double', code: 'double ' },
+      { label: 'if(....);', code: 'if() {\n    \n}\n' },
+      { label: 'switch-case(....);', code: 'switch() {\n    case 1:\n        break;\n    default:\n        break;\n}\n' },
+      { label: 'int l=str.length();', code: 'int l=str.length();\n' },
+      { label: 'for(....);', code: 'for(int i=0; i<n; i++) {\n    \n}\n' }
+    ];
+
+    var editor = document.getElementById('codeEditor');
+    var statusBar = document.getElementById('statusBar');
+    var outputPane = document.getElementById('outputPane');
+    var terminalInput = document.getElementById('terminalInput');
+    var socket = null;
+    var clientWatchdogTimer = null;
+    var isExecutionDone = false;
+
+    function init() {
+      editor.value = DEFAULT_CODE;
+      renderSnippets();
+
+      // ব্যাকগ্রাউন্ডে Render সার্ভারকে আগে থেকেই জাগিয়ে রাখা
+      fetch("https://javaide-2.onrender.com").catch(function() {});
+
+      editor.addEventListener('keydown', function (e) {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          insertAtCursor('    ');
+        }
+      });
+
+      terminalInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && socket && socket.readyState === WebSocket.OPEN) {
+          var val = this.value;
+          outputPane.textContent += val + '\n';
+          outputPane.scrollTop = outputPane.scrollHeight;
+          socket.send(JSON.stringify({ type: 'input', text: val }));
+          this.value = '';
+        }
+      });
+    }
+
+    function toggleMenu() {
+      document.getElementById('mainDropdown').classList.toggle('show');
+    }
+
+    window.addEventListener('click', function (e) {
+      if (!e.target.matches('.menu-btn')) {
+        var dropdown = document.getElementById('mainDropdown');
+        if (dropdown.classList.contains('show')) {
+          dropdown.classList.remove('show');
+        }
       }
     });
 
-    // Menu Toggle
-    function toggleMenu() {
-      document.getElementById("fileMenu").classList.toggle("show");
+    function openSnippetsOverlay() {
+      document.getElementById('snippetsOverlay').classList.add('open');
     }
 
-    window.onclick = function(event) {
-      if (!event.target.matches('.menu-btn')) {
-        const dropdowns = document.getElementsByClassName("dropdown-content");
-        for (let i = 0; i < dropdowns.length; i++) {
-          if (dropdowns[i].classList.contains('show')) {
-            dropdowns[i].classList.remove('show');
-          }
-        }
-      }
-    };
+    function closeSnippetsOverlay() {
+      document.getElementById('snippetsOverlay').classList.remove('open');
+    }
 
-    // Common Backend Fetch Function
-    async function callBackend(payload) {
-      const response = await fetch(SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
+    function renderSnippets() {
+      var container = document.getElementById('snippetList');
+      container.innerHTML = '';
+      SNIPPETS.forEach(function (item) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'snippet-btn';
+        btn.textContent = item.label;
+        btn.onclick = function () {
+          insertAtCursor(item.code);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function insertAtCursor(text) {
+      var start = editor.selectionStart;
+      var end = editor.selectionEnd;
+      var value = editor.value;
+      editor.value = value.substring(0, start) + text + value.substring(end);
+      editor.selectionStart = editor.selectionEnd = start + text.length;
+      editor.focus();
+    }
+
+    function setStatus(message, color) {
+      statusBar.textContent = message;
+      statusBar.style.color = color || '#94a3b8';
+    }
+
+    function finishExecution(statusText, statusColor) {
+      if (isExecutionDone) return;
+      isExecutionDone = true;
+
+      if (clientWatchdogTimer) {
+        clearTimeout(clientWatchdogTimer);
+        clientWatchdogTimer = null;
+      }
+
+      var runBtn = document.getElementById('runBtn');
+      runBtn.disabled = false;
+      terminalInput.disabled = true;
+      setStatus(statusText || 'Execution finished.', statusColor || '#4ade80');
+    }
+
+    function runInCompiler() {
+      var code = editor.value;
+      var runBtn = document.getElementById('runBtn');
+
+      closeSnippetsOverlay();
+      if (clientWatchdogTimer) clearTimeout(clientWatchdogTimer);
+      isExecutionDone = false;
+
+      outputPane.className = '';
+      outputPane.textContent = '';
+      runBtn.disabled = true;
+      setStatus('Connecting...', '#facc15');
+
+      if (socket) {
+        try { socket.close(); } catch (e) {}
+      }
+
+      socket = new WebSocket(RENDER_WS_URL);
+
+      socket.onopen = function () {
+        setStatus('Running...', '#4ade80');
+        terminalInput.disabled = false;
+        terminalInput.focus();
+        socket.send(JSON.stringify({ type: 'run', code: code }));
+
+        // ফ্রন্টএন্ড সেফটি টাইমআউট: ২২ সেকেন্ড পরও উত্তর না এলে ব্রাউজার নিজেই বন্ধ করবে
+        clientWatchdogTimer = setTimeout(function () {
+          if (!isExecutionDone) {
+            outputPane.textContent += '\n\n⚠️ Time Limit Exceeded (20s): Infinite Loop detected!\n';
+            outputPane.scrollTop = outputPane.scrollHeight;
+            try { socket.close(); } catch (e) {}
+            finishExecution('Stopped (Timeout)', '#f87171');
+          }
+        }, 22000);
+      };
+
+      socket.onmessage = function (event) {
+        var msg = JSON.parse(event.data);
+        if (msg.type === 'output') {
+          outputPane.textContent += msg.text;
+          outputPane.scrollTop = outputPane.scrollHeight;
+        } else if (msg.type === 'exit') {
+          finishExecution('Execution finished.', '#4ade80');
+          try { socket.close(); } catch (e) {}
+        }
+      };
+
+      socket.onerror = function () {
+        outputPane.className = 'error';
+        outputPane.textContent += '\nConnection error. If the server was sleeping, wait 30 seconds and click Run again.';
+        finishExecution('Connection failed', '#f87171');
+      };
+
+      socket.onclose = function () {
+        finishExecution('Execution finished.', '#4ade80');
+      };
+    }
+
+    function resetEditor() {
+      if (socket) {
+        try { socket.close(); } catch (e) {}
+      }
+      finishExecution('Editor reset.', '#94a3b8');
+      editor.value = DEFAULT_CODE;
+      outputPane.className = '';
+      outputPane.textContent = 'Output will appear here when you click "Run".';
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(editor.value).then(function () {
+        setStatus('Code copied to clipboard!', '#4ade80');
+      });
+    }
+
+    function openVariablesModal() {
+      var code = editor.value;
+      var listEl = document.getElementById('variablesList');
+      listEl.innerHTML = '';
+
+      var regex = /\b(int|double|float|char|boolean|long|short|byte|String)(?:\s*\[\s*\])*\s+([a-zA-Z_$][a-zA-Z0-9_$]*(?:\s*,\s*[a-zA-Z_$][a-zA-Z0-9_$]*)*)/g;
+      var seen = {};
+      var vars = [];
+      var match;
+
+      while ((match = regex.exec(code)) !== null) {
+        var type = match[1];
+        var names = match[2].split(',');
+        names.forEach(function (rawName) {
+          var name = rawName.trim();
+          if (name && !seen[name]) {
+            seen[name] = true;
+            vars.push({ type: type, name: name });
+          }
+        });
+      }
+
+      if (vars.length === 0) {
+        listEl.innerHTML = '<div>No variable declarations detected.</div>';
+      } else {
+        vars.forEach(function (v) {
+          var row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = '<span>' + v.name + ' (' + v.type + ')</span>';
+
+          var insertBtn = document.createElement('button');
+          insertBtn.type = 'button';
+          insertBtn.className = 'btn-small primary';
+          insertBtn.textContent = 'Insert';
+          insertBtn.onclick = function () {
+            insertAtCursor(v.name);
+            closeModal('variablesModal');
+          };
+
+          row.appendChild(insertBtn);
+          listEl.appendChild(row);
+        });
+      }
+
+      document.getElementById('variablesModal').classList.add('open');
+    }
+
+    async function callAppsScript(payload) {
+      const response = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      return await response.json();
+      const text = await response.text();
+      return JSON.parse(text);
     }
 
-    // 1. Run Java Code
-    async function runCode() {
-      const runBtn = document.getElementById("runBtn");
-      const outputBox = document.getElementById("consoleOutput");
-      const code = document.getElementById("codeEditor").value;
-      const input = document.getElementById("userInput").value;
-
-      if (!code.trim()) {
-        outputBox.value = "Editor is empty!";
-        return;
-      }
-
-      runBtn.disabled = true;
-      runBtn.innerText = "Running...";
-      outputBox.value = "Compiling and executing on server...";
-
-      try {
-        const res = await callBackend({ action: "compile", code: code, input: input });
-        if (res.status === "success") {
-          outputBox.value = res.output;
-        } else {
-          outputBox.value = "Error: " + res.message;
-        }
-      } catch (err) {
-        outputBox.value = "Network Error: Could not reach the compiler server.";
-      } finally {
-        runBtn.disabled = false;
-        runBtn.innerText = "▶ Run";
-      }
-    }
-
-    // 2. Reset Editor
-    function resetEditor() {
-      if (confirm("Reset editor to default code? Unsaved changes will be cleared.")) {
-        document.getElementById("codeEditor").value = defaultTemplate;
-        document.getElementById("userInput").value = "";
-        document.getElementById("consoleOutput").value = "";
-        document.getElementById("currentFileName").innerText = "Main.java";
-      }
-    }
-
-    // 3. New File
-    function newFile() {
-      resetEditor();
-    }
-
-    // 4. Save File Modal & Action
-    function saveFileModal() {
-      document.getElementById("saveFileNameInput").value = document.getElementById("currentFileName").innerText;
-      document.getElementById("saveModal").style.display = "flex";
+    function openSaveModal() {
+      document.getElementById('saveModal').classList.add('open');
     }
 
     async function confirmSaveFile() {
-      let fileName = document.getElementById("saveFileNameInput").value.trim();
-      const code = document.getElementById("codeEditor").value;
-      
-      if (!fileName) {
-        alert("Please enter a valid file name.");
-        return;
-      }
-      if (!fileName.endsWith(".java")) {
-        fileName += ".java";
-      }
+      var folder = document.getElementById('studentFolder').value.trim() || 'OLD';
+      var fileName = document.getElementById('fileName').value.trim() || 'MyClass.java';
+      var code = editor.value;
 
-      closeModals();
-      const outputBox = document.getElementById("consoleOutput");
-      outputBox.value = "Saving " + fileName + " to Drive...";
+      closeModal('saveModal');
+      setStatus('Saving to Drive...', '#facc15');
 
       try {
-        const res = await callBackend({ action: "save", fileName: fileName, code: code });
-        if (res.status === "success") {
-          document.getElementById("currentFileName").innerText = fileName;
-          outputBox.value = res.message;
-        } else {
-          outputBox.value = "Save Error: " + res.message;
-        }
+        var res = await callAppsScript({ action: 'save', folder: folder, fileName: fileName, code: code });
+        document.getElementById('fileBadge').textContent = folder + ' / ' + fileName;
+        setStatus(res.message || 'Saved successfully!', '#4ade80');
       } catch (err) {
-        outputBox.value = "Error saving file.";
+        setStatus('Save failed!', '#f87171');
       }
     }
 
-    // 5. Open File Modal & Action
-    async function openFileModal() {
-      document.getElementById("openModal").style.display = "flex";
-      const listDiv = document.getElementById("savedFilesList");
-      listDiv.innerHTML = "<div style='padding:12px; color:#aaaaaa;'>Loading saved files...</div>";
+    function openFilesModal() {
+      document.getElementById('openFolderInput').value = document.getElementById('studentFolder').value;
+      document.getElementById('filesModal').classList.add('open');
+      fetchFilesList();
+    }
+
+    async function fetchFilesList() {
+      var folder = document.getElementById('openFolderInput').value.trim() || 'OLD';
+      var listEl = document.getElementById('filesList');
+      listEl.innerHTML = '<div>Loading files...</div>';
 
       try {
-        const res = await callBackend({ action: "listFiles" });
-        if (res.status === "success" && res.files.length > 0) {
-          listDiv.innerHTML = "";
-          res.files.forEach(file => {
-            const item = document.createElement("div");
-            item.className = "file-item";
-            item.innerText = "📄 " + file.name;
-            item.onclick = () => loadFileContent(file.id, file.name);
-            listDiv.appendChild(item);
-          });
-        } else {
-          listDiv.innerHTML = "<div style='padding:12px; color:#aaaaaa;'>No saved files found in Drive.</div>";
+        var res = await callAppsScript({ action: 'listFiles', folder: folder });
+        listEl.innerHTML = '';
+        if (!res.files || res.files.length === 0) {
+          listEl.innerHTML = '<div>No saved files found in folder: ' + folder + '</div>';
+          return;
         }
+        res.files.forEach(function (f) {
+          var row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = '<div><div>' + f.name + '</div><div style="font-size:0.75rem; color:#64748b;">' + (f.updated || '') + '</div></div>';
+
+          var loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'btn-small primary';
+          loadBtn.textContent = 'Load';
+          loadBtn.onclick = function () { loadSavedFile(f.id, f.name, folder); };
+
+          row.appendChild(loadBtn);
+          listEl.appendChild(row);
+        });
       } catch (err) {
-        listDiv.innerHTML = "<div style='padding:12px; color:#f48771;'>Failed to load file list.</div>";
+        listEl.innerHTML = '<div style="color:#dc2626;">Error loading files.</div>';
       }
     }
 
-    async function loadFileContent(fileId, fileName) {
-      closeModals();
-      const outputBox = document.getElementById("consoleOutput");
-      outputBox.value = "Opening " + fileName + "...";
-
+    async function loadSavedFile(fileId, fileName, folder) {
+      setStatus('Loading file...', '#facc15');
       try {
-        const res = await callBackend({ action: "loadFile", fileId: fileId });
-        if (res.status === "success") {
-          document.getElementById("codeEditor").value = res.code;
-          document.getElementById("currentFileName").innerText = fileName;
-          outputBox.value = "Loaded: " + fileName;
-        } else {
-          outputBox.value = "Error loading file: " + res.message;
-        }
+        var res = await callAppsScript({ action: 'loadFile', fileId: fileId });
+        document.getElementById('studentFolder').value = folder;
+        document.getElementById('fileName').value = fileName;
+        document.getElementById('fileBadge').textContent = folder + ' / ' + fileName;
+        editor.value = res.code || res.content;
+        closeModal('filesModal');
+        setStatus('Loaded ' + fileName, '#4ade80');
       } catch (err) {
-        outputBox.value = "Network error while loading file.";
+        setStatus('Load failed!', '#f87171');
       }
     }
 
-    function closeModals() {
-      document.getElementById("saveModal").style.display = "none";
-      document.getElementById("openModal").style.display = "none";
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
     }
+
+    function closeModalOnBackdrop(event, id) {
+      if (event.target.id === id) closeModal(id);
+    }
+
+    init();
   </script>
 </body>
 </html>
