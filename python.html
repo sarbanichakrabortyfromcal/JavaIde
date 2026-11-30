@@ -838,6 +838,7 @@
   </script>
 
   <!-- Brython Execution Engine with Async Terminal Input Support -->
+  <!-- Brython Execution Engine with Async Terminal Input Support -->
   <script type="text/python">
 import sys
 import ast
@@ -868,7 +869,19 @@ class ConsoleStderr:
 sys.stdout = ConsoleStdout()
 sys.stderr = ConsoleStderr()
 
-# Transform user's input() calls to await async_input() so the bottom terminal bar works seamlessly
+# AST নোডগুলোর অবস্থান (lineno ও col_offset) Brython-এর উপযোগী করে সেট করার ফাংশন
+def ensure_locations(node, lineno=1, col_offset=0):
+    for child in ast.walk(node):
+        if not hasattr(child, "lineno") or getattr(child, "lineno", None) is None:
+            child.lineno = lineno
+        if not hasattr(child, "col_offset") or getattr(child, "col_offset", None) is None:
+            child.col_offset = col_offset
+        if not hasattr(child, "end_lineno") or getattr(child, "end_lineno", None) is None:
+            child.end_lineno = child.lineno
+        if not hasattr(child, "end_col_offset") or getattr(child, "end_col_offset", None) is None:
+            child.end_col_offset = child.col_offset
+
+# ইউজারের input() কলগুলোকে await __async_input__()-এ রূপান্তর করা
 class AsyncInputTransformer(ast.NodeTransformer):
     def __init__(self):
         self.user_funcs = set()
@@ -876,30 +889,31 @@ class AsyncInputTransformer(ast.NodeTransformer):
     def visit_FunctionDef(self, node):
         self.user_funcs.add(node.name)
         self.generic_visit(node)
-        # Convert user functions that contain await into async functions
         has_await = any(isinstance(n, ast.Await) for n in ast.walk(node))
         if has_await:
-            return ast.AsyncFunctionDef(
+            new_node = ast.AsyncFunctionDef(
                 name=node.name,
                 args=node.args,
                 body=node.body,
                 decorator_list=node.decorator_list,
                 returns=node.returns
             )
+            return ast.copy_location(new_node, node)
         return node
 
     def visit_Call(self, node):
         self.generic_visit(node)
         if isinstance(node.func, ast.Name):
             if node.func.id == "input":
-                new_call = ast.Call(
-                    func=ast.Name(id="__async_input__", ctx=ast.Load()),
-                    args=node.args,
-                    keywords=node.keywords
+                func_node = ast.copy_location(
+                    ast.Name(id="__async_input__", ctx=ast.Load()), node.func
                 )
-                return ast.Await(value=new_call)
+                new_call = ast.copy_location(
+                    ast.Call(func=func_node, args=node.args, keywords=node.keywords), node
+                )
+                return ast.copy_location(ast.Await(value=new_call), node)
             elif node.func.id in self.user_funcs:
-                return ast.Await(value=node)
+                return ast.copy_location(ast.Await(value=node), node)
         return node
 
 async def __async_input__(prompt=""):
@@ -931,9 +945,7 @@ async def execute_user_code(event):
         tree = ast.parse(user_code, filename="<student_code>", mode="exec")
         transformer = AsyncInputTransformer()
         tree = transformer.visit(tree)
-        ast.fix_missing_locations(tree)
 
-        # Wrap transformed code inside an async runner function
         async_func = ast.AsyncFunctionDef(
             name="__student_main__",
             args=ast.arguments(
@@ -944,7 +956,7 @@ async def execute_user_code(event):
             decorator_list=[]
         )
         module = ast.Module(body=[async_func], type_ignores=[])
-        ast.fix_missing_locations(module)
+        ensure_locations(module)
 
         compiled = compile(module, filename="<student_code>", mode="exec")
         env = {"__name__": "__main__", "__async_input__": __async_input__}
@@ -971,6 +983,5 @@ def on_run_click(event):
     aio.run(execute_user_code(event))
 
 run_btn.bind("click", on_run_click)
-  </script>
-</body>
+  </script></body>
 </html>
