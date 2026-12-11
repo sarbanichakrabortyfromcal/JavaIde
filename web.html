@@ -224,7 +224,7 @@
       width: 290px;
       max-width: calc(100% - 24px);
       max-height: calc(100% - 24px);
-      background-color: rgba(255, 255, 255, 0.92);
+      background-color: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
       border: 1px solid rgba(37, 99, 235, 0.45);
@@ -510,17 +510,38 @@
 
     var SNIPPETS = [
       { label: 'HTML5 Boilerplate', code: '<!DOCTYPE html>\n<html>\n<head>\n  <title>Title</title>\n</head>\n<body>\n  \n</body>\n</html>\n' },
-      { label: '<h1>Heading 1</h1>', code: '<h1></h1>\n' },
-      { label: '<p>Paragraph</p>', code: '<p></p>\n' },
-      { label: '<a href="...">Link</a>', code: '<a href="https://example.com" target="_blank">Click Here</a>\n' },
-      { label: '<img src="..." alt="...">', code: '<img src="" alt="Image description" width="200">\n' },
+      { label: '<h1> Heading 1', code: '<h1></h1>\n' },
+      { label: '<h2> Heading 2', code: '<h2></h2>\n' },
+      { label: '<h3> Heading 3', code: '<h3></h3>\n' },
+      { label: '<p> Paragraph', code: '<p></p>\n' },
+      { label: '<font> Font Style', code: '<font face="Arial" size="4" color="blue"></font>' },
+      { label: '<sub> Subscript (H₂O)', code: '<sub></sub>' },
+      { label: '<sup> Superscript (x²)', code: '<sup></sup>' },
+      { label: '<b> Bold', code: '<b></b>' },
+      { label: '<i> Italic', code: '<i></i>' },
+      { label: '<u> Underline', code: '<u></u>' },
+      { label: '<del> Strikethrough', code: '<del></del>' },
+      { label: '<mark> Highlight', code: '<mark></mark>' },
+      { label: '<center> Center Align', code: '<center></center>\n' },
+      { label: '<marquee> Scrolling Text', code: '<marquee behavior="scroll" direction="left"></marquee>\n' },
+      { label: '<br> Line Break', code: '<br>\n' },
+      { label: '<hr> Horizontal Line', code: '<hr>\n' },
+      { label: '<a href="..."> Link', code: '<a href="https://example.com" target="_blank">Click Here</a>\n' },
+      { label: '<img src="..."> Image', code: '<img src="" alt="Image description" width="200">\n' },
       { label: '<ul> Unordered List', code: '<ul>\n  <li>Item 1</li>\n  <li>Item 2</li>\n</ul>\n' },
       { label: '<ol> Ordered List', code: '<ol>\n  <li>First</li>\n  <li>Second</li>\n</ol>\n' },
-      { label: '<table> Basic Table', code: '<table border="1" cellpadding="6">\n  <tr>\n    <th>Header 1</th>\n    <th>Header 2</th>\n  </tr>\n  <tr>\n    <td>Data 1</td>\n    <td>Data 2</td>\n  </tr>\n</table>\n' },
-      { label: '<form> Input Form', code: '<form>\n  <label>Name: <input type="text"></label><br><br>\n  <button type="submit">Submit</button>\n</form>\n' },
+      { label: '<dl> Definition List', code: '<dl>\n  <dt>Term</dt>\n  <dd>Description</dd>\n</dl>\n' },
+      { label: '<table> Basic Table', code: '<table border="1" cellpadding="6" cellspacing="0">\n  <tr>\n    <th>Header 1</th>\n    <th>Header 2</th>\n  </tr>\n  <tr>\n    <td>Data 1</td>\n    <td>Data 2</td>\n  </tr>\n</table>\n' },
+      { label: '<form> Input Form', code: '<form>\n  <label>Name: <input type="text"></label><br><br>\n  <input type="radio" name="opt"> Option 1\n  <input type="checkbox"> Agree<br><br>\n  <button type="submit">Submit</button>\n</form>\n' },
+      { label: '<select> Dropdown', code: '<select>\n  <option value="1">Option 1</option>\n  <option value="2">Option 2</option>\n</select>\n' },
+      { label: '<textarea> Text Area', code: '<textarea rows="4" cols="30"></textarea>\n' },
+      { label: '<div> Container', code: '<div>\n  \n</div>\n' },
+      { label: '<span> Inline Span', code: '<span></span>' },
+      { label: '<audio> Audio Player', code: '<audio controls>\n  <source src="" type="audio/mpeg">\n</audio>\n' },
+      { label: '<video> Video Player', code: '<video width="320" height="240" controls>\n  <source src="" type="video/mp4">\n</video>\n' },
       { label: '<style> Internal CSS', code: '<style>\n  body {\n    \n  }\n</style>\n' },
       { label: '<script> JavaScript', code: '<script>\n  \n<\/script>\n' },
-      { label: '<br> / <hr>', code: '<br>\n<hr>\n' }
+      { label: '<!-- Comment -->', code: '<!-- Comment -->\n' }
     ];
 
     var editor = document.getElementById('codeEditor');
