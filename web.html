@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTML Editor - JIDEOnline</title>
+  <style>
+    html {
+      font-size: 16px !important;
+      -webkit-text-size-adjust: 100%;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f9;
+      color: #1f2937;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* Top Bar - সবসময় স্ক্রিনের একদম ওপরে স্থির থাকবে */
+    .navbar {
+      position: sticky;
+      top: 0;
+      left: 0;
+      width: 100%;
+      background-color: #1e293b;
+      color: #ffffff;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid #334155;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    /* Dropdown Menu */
+    .menu-container {
+      position: relative;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .menu-btn {
+      background-color: #334155;
+      color: #ffffff;
+      border: 1px solid #475569;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .menu-btn:hover { background-color: #475569; }
+
+    /* Fixed Dropdown Menu */
+    .dropdown-content {
+      display: none;
+      position: fixed;
+      left: 14px;
+      top: 50px;
+      background-color: #ffffff;
+      min-width: 210px;
+      max-height: calc(100vh - 64px);
+      overflow-y: auto;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      z-index: 1100;
+    }
+    .dropdown-content button {
+      color: #1e293b;
+      padding: 10px 14px;
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .dropdown-content button:last-child {
+      border-bottom: none;
+    }
+    .dropdown-content button:hover {
+      background-color: #e0f2fe;
+      color: #0369a1;
+    }
+    .dropdown-content.show { display: block; }
+
+    .active-file-badge {
+      font-size: 0.8rem;
+      color: #93c5fd;
+      background-color: #0f172a;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Main Screen Action Buttons */
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-run {
+      background-color: #16a34a;
+      border: 1px solid #16a34a;
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-run:hover { background-color: #15803d; }
+
+    .btn-reset {
+      background-color: #475569;
+      border: 1px solid #64748b;
+      color: #ffffff;
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-reset:hover { background-color: #dc2626; border-color: #dc2626; }
+
+    /* Main Workspace */
+    .workspace {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+      padding: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #codeEditor {
+      flex: 1.5;
+      width: 100%;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background-color: #ffffff;
+      color: #0f172a;
+      resize: none;
+      tab-size: 2;
+      min-height: 0;
+    }
+    #codeEditor:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: -1px;
+    }
+
+    /* HTML Browser Preview Pane */
+    .preview-wrapper {
+      flex: 1.5;
+      display: flex;
+      flex-direction: column;
+      background-color: #ffffff;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      min-height: 0;
+    }
+
+    .preview-header {
+      background-color: #1e293b;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      flex-shrink: 0;
+    }
+
+    #previewFrame {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background-color: #ffffff;
+    }
+
+    /* Semi-Transparent Floating Insert Code Overlay */
+    .snippets-overlay {
+      display: none;
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 290px;
+      max-width: calc(100% - 24px);
+      max-height: calc(100% - 24px);
+      background-color: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(37, 99, 235, 0.45);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+      z-index: 900;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .snippets-overlay.open {
+      display: flex;
+    }
+
+    .snippets-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background-color: rgba(30, 41, 59, 0.95);
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+    .snippets-header h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .close-snippets-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: bold;
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close-snippets-btn:hover {
+      background-color: #dc2626;
+    }
+
+    .snippet-list {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+
+    .snippet-btn {
+      text-align: left;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.82rem;
+      padding: 7px 9px;
+      background-color: rgba(248, 250, 252, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      border-radius: 5px;
+      color: #0f172a;
+      font-weight: 500;
+      cursor: pointer;
+      word-break: break-word;
+    }
+    .snippet-btn:hover, .snippet-btn:active {
+      background-color: rgba(224, 242, 254, 0.95);
+      border-color: #2563eb;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.5);
+      align-items: flex-start;
+      justify-content: center;
+      z-index: 2000;
+      padding: 60px 16px 16px 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background-color: #ffffff;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 480px;
+      max-height: calc(100vh - 80px);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .modal-header h3 { font-size: 1rem; font-weight: 600; }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      font-size: 1.3rem;
+      cursor: pointer;
+      color: #64748b;
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-body label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .modal-body input {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 0.9rem;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      background-color: #f8fafc;
+      gap: 10px;
+    }
+
+    .btn-small {
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .btn-small.primary {
+      background-color: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header class="navbar">
+    <div class="nav-left">
+      <div class="menu-container">
+        <button type="button" id="menuBtn" class="menu-btn" onclick="toggleMenu(event)">☰ Menu</button>
+        <div id="mainDropdown" class="dropdown-content">
+          <button type="button" onclick="openSnippetsOverlay()">🧩 Insert HTML Tags</button>
+          <button type="button" onclick="openFullPreview()">🖥️ Full Screen Preview</button>
+          <button type="button" onclick="openSaveModal()">💾 Save to Drive</button>
+          <button type="button" onclick="openFilesModal()">📂 Saved Files</button>
+          <button type="button" onclick="copyCode()">📋 Copy Code</button>
+        </div>
+      </div>
+      <span id="fileBadge" class="active-file-badge">OLD / index.html</span>
+    </div>
+
+    <div class="nav-right">
+      <button type="button" id="runBtn" class="btn-run" onclick="runHTML()">▶ Run</button>
+      <button type="button" class="btn-reset" onclick="resetEditor()">↺ Reset</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <textarea id="codeEditor" spellcheck="false"></textarea>
+
+    <div class="preview-wrapper">
+      <div class="preview-header">
+        <span>Browser Output Preview</span>
+        <span id="statusBar">Ready</span>
+      </div>
+      <iframe id="previewFrame" sandbox="allow-scripts allow-modals allow-forms"></iframe>
+    </div>
+
+    <!-- Semi-Transparent Floating Insert Code Box -->
+    <aside id="snippetsOverlay" class="snippets-overlay">
+      <div class="snippets-header">
+        <h2>Insert HTML Tags</h2>
+        <button type="button" class="close-snippets-btn" onclick="closeSnippetsOverlay()" title="Close">&times;</button>
+      </div>
+      <div id="snippetList" class="snippet-list"></div>
+    </aside>
+  </main>
+
+  <!-- Save File Modal -->
+  <div id="saveModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'saveModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Save HTML File to Google Drive</h3>
+        <button type="button" class="modal-close" onclick="closeModal('saveModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label>
+          Folder Name:
+          <input type="text" id="studentFolder" placeholder="e.g. CLASS10A" value="OLD">
+        </label>
+        <label>
+          File Name:
+          <input type="text" id="fileName" placeholder="index.html" value="index.html">
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-small" onclick="closeModal('saveModal')">Cancel</button>
+        <button type="button" class="btn-small primary" onclick="confirmSaveFile()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Files Modal -->
+  <div id="filesModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'filesModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Saved Files (Google Drive)</h3>
+        <button type="button" class="modal-close" onclick="closeModal('filesModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:8px; margin-bottom:6px;">
+          <input type="text" id="openFolderInput" value="OLD" placeholder="Folder Name" style="flex:1; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px;">
+          <button type="button" class="btn-small primary" onclick="fetchFilesList()">Refresh</button>
+        </div>
+        <div id="filesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UI, Snippets, HTML Runner, and Google Drive Logic -->
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9CzWxZlwIVURX9aONNH32ZFzco7gO0qmY_6QJJVH7_mMaE_bL97Een6Po4btPFbr54g/exec";
+
+    var DEFAULT_CODE =
+      '<!DOCTYPE html>\n' +
+      '<html>\n' +
+      '<head>\n' +
+      '  <title>My Web Page</title>\n' +
+      '  <style>\n' +
+      '    body {\n' +
+      '      font-family: Arial, sans-serif;\n' +
+      '      background-color: #f0f9ff;\n' +
+      '      padding: 20px;\n' +
+      '    }\n' +
+      '    h1 { color: #0369a1; }\n' +
+      '  </style>\n' +
+      '</head>\n' +
+      '<body>\n' +
+      '  <h1>Welcome to JIDEOnline!</h1>\n' +
+      '  <p>Edit this HTML code and click <b>Run</b> to see the output.</p>\n' +
+      '</body>\n' +
+      '</html>\n';
+
+    var SNIPPETS = [
+      { label: 'HTML5 Boilerplate', code: '<!DOCTYPE html>\n<html>\n<head>\n  <title>Title</title>\n</head>\n<body>\n  \n</body>\n</html>\n' },
+      { label: '<h1>Heading 1</h1>', code: '<h1></h1>\n' },
+      { label: '<p>Paragraph</p>', code: '<p></p>\n' },
+      { label: '<a href="...">Link</a>', code: '<a href="https://example.com" target="_blank">Click Here</a>\n' },
+      { label: '<img src="..." alt="...">', code: '<img src="" alt="Image description" width="200">\n' },
+      { label: '<ul> Unordered List', code: '<ul>\n  <li>Item 1</li>\n  <li>Item 2</li>\n</ul>\n' },
+      { label: '<ol> Ordered List', code: '<ol>\n  <li>First</li>\n  <li>Second</li>\n</ol>\n' },
+      { label: '<table> Basic Table', code: '<table border="1" cellpadding="6">\n  <tr>\n    <th>Header 1</th>\n    <th>Header 2</th>\n  </tr>\n  <tr>\n    <td>Data 1</td>\n    <td>Data 2</td>\n  </tr>\n</table>\n' },
+      { label: '<form> Input Form', code: '<form>\n  <label>Name: <input type="text"></label><br><br>\n  <button type="submit">Submit</button>\n</form>\n' },
+      { label: '<style> Internal CSS', code: '<style>\n  body {\n    \n  }\n</style>\n' },
+      { label: '<script> JavaScript', code: '<script>\n  \n<\/script>\n' },
+      { label: '<br> / <hr>', code: '<br>\n<hr>\n' }
+    ];
+
+    var editor = document.getElementById('codeEditor');
+    var statusBar = document.getElementById('statusBar');
+    var previewFrame = document.getElementById('previewFrame');
+
+    function init() {
+      editor.value = DEFAULT_CODE;
+      renderSnippets();
+      runHTML();
+
+      // Tab key = 2 spaces
+      editor.addEventListener('keydown', function (e) {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          insertAtCursor('  ');
+        }
+      });
+    }
+
+    function runHTML() {
+      closeSnippetsOverlay();
+      var code = editor.value;
+      previewFrame.srcdoc = code;
+      setStatus('Preview updated', '#4ade80');
+    }
+
+    function openFullPreview() {
+      document.getElementById('mainDropdown').classList.remove('show');
+      var win = window.open('', '_blank');
+      if (win) {
+        win.document.open();
+        win.document.write(editor.value);
+        win.document.close();
+      } else {
+        setStatus('Pop-up blocked by browser!', '#f87171');
+      }
+    }
+
+    function toggleMenu(event) {
+      if (event) event.stopPropagation();
+      var dropdown = document.getElementById('mainDropdown');
+      var btn = document.getElementById('menuBtn');
+      var rect = btn.getBoundingClientRect();
+      dropdown.style.top = (rect.bottom + 6) + 'px';
+      dropdown.style.left = rect.left + 'px';
+      dropdown.classList.toggle('show');
+    }
+
+    window.addEventListener('click', function (e) {
+      var dropdown = document.getElementById('mainDropdown');
+      if (dropdown.classList.contains('show') && !e.target.closest('.menu-container')) {
+        dropdown.classList.remove('show');
+      }
+    });
+
+    function openSnippetsOverlay() {
+      document.getElementById('mainDropdown').classList.remove('show');
+      document.getElementById('snippetsOverlay').classList.add('open');
+    }
+
+    function closeSnippetsOverlay() {
+      document.getElementById('snippetsOverlay').classList.remove('open');
+    }
+
+    function renderSnippets() {
+      var container = document.getElementById('snippetList');
+      container.innerHTML = '';
+      SNIPPETS.forEach(function (item) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'snippet-btn';
+        btn.textContent = item.label;
+        btn.onclick = function () {
+          insertAtCursor(item.code);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function insertAtCursor(text) {
+      var start = editor.selectionStart;
+      var end = editor.selectionEnd;
+      var value = editor.value;
+      editor.value = value.substring(0, start) + text + value.substring(end);
+      editor.selectionStart = editor.selectionEnd = start + text.length;
+      editor.focus();
+    }
+
+    function setStatus(message, color) {
+      statusBar.textContent = message;
+      statusBar.style.color = color || '#94a3b8';
+    }
+
+    function resetEditor() {
+      editor.value = DEFAULT_CODE;
+      runHTML();
+      setStatus('Editor reset.', '#94a3b8');
+    }
+
+    function copyCode() {
+      document.getElementById('mainDropdown').classList.remove('show');
+      navigator.clipboard.writeText(editor.value).then(function () {
+        setStatus('Code copied to clipboard!', '#4ade80');
+      });
+    }
+
+    async function callAppsScript(payload) {
+      const response = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const text = await response.text();
+      return JSON.parse(text);
+    }
+
+    function openSaveModal() {
+      document.getElementById('mainDropdown').classList.remove('show');
+      document.getElementById('saveModal').classList.add('open');
+    }
+
+    async function confirmSaveFile() {
+      var folder = document.getElementById('studentFolder').value.trim() || 'OLD';
+      var fileName = document.getElementById('fileName').value.trim() || 'index.html';
+      if (!fileName.toLowerCase().endsWith('.html') && !fileName.toLowerCase().endsWith('.htm')) {
+        fileName += '.html';
+      }
+      var code = editor.value;
+
+      closeModal('saveModal');
+      setStatus('Saving to Drive...', '#facc15');
+
+      try {
+        var res = await callAppsScript({ action: 'save', folder: folder, fileName: fileName, code: code });
+        document.getElementById('fileBadge').textContent = folder + ' / ' + fileName;
+        setStatus(res.message || 'Saved successfully!', '#4ade80');
+      } catch (err) {
+        setStatus('Save failed!', '#f87171');
+      }
+    }
+
+    function openFilesModal() {
+      document.getElementById('mainDropdown').classList.remove('show');
+      document.getElementById('openFolderInput').value = document.getElementById('studentFolder').value;
+      document.getElementById('filesModal').classList.add('open');
+      fetchFilesList();
+    }
+
+    async function fetchFilesList() {
+      var folder = document.getElementById('openFolderInput').value.trim() || 'OLD';
+      var listEl = document.getElementById('filesList');
+      listEl.innerHTML = '<div>Loading files...</div>';
+
+      try {
+        var res = await callAppsScript({ action: 'listFiles', folder: folder });
+        listEl.innerHTML = '';
+        if (!res.files || res.files.length === 0) {
+          listEl.innerHTML = '<div>No saved files found in folder: ' + folder + '</div>';
+          return;
+        }
+        res.files.forEach(function (f) {
+          var row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = '<div><div>' + f.name + '</div><div style="font-size:0.75rem; color:#64748b;">' + (f.updated || '') + '</div></div>';
+
+          var loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'btn-small primary';
+          loadBtn.textContent = 'Load';
+          loadBtn.onclick = function () { loadSavedFile(f.id, f.name, folder); };
+
+          row.appendChild(loadBtn);
+          listEl.appendChild(row);
+        });
+      } catch (err) {
+        listEl.innerHTML = '<div style="color:#dc2626;">Error loading files.</div>';
+      }
+    }
+
+    async function loadSavedFile(fileId, fileName, folder) {
+      setStatus('Loading file...', '#facc15');
+      try {
+        var res = await callAppsScript({ action: 'loadFile', fileId: fileId });
+        document.getElementById('studentFolder').value = folder;
+        document.getElementById('fileName').value = fileName;
+        document.getElementById('fileBadge').textContent = folder + ' / ' + fileName;
+        editor.value = res.code || res.content;
+        runHTML();
+        closeModal('filesModal');
+        setStatus('Loaded ' + fileName, '#4ade80');
+      } catch (err) {
+        setStatus('Load failed!', '#f87171');
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function closeModalOnBackdrop(event, id) {
+      if (event.target.id === id) closeModal(id);
+    }
+
+    init();
+  </script>
+
+</body>
+</html>
