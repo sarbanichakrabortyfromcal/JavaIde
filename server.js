@@ -88,7 +88,7 @@ wss.on("connection", (ws) => {
               killCurrentProcess();
               ws.send(JSON.stringify({
                 type: "output",
-                text: `\n\n⚠️ Time Limit Exceeded (${EXECUTION_TIMEOUT_SEC}s): Infinite Loop detected!\n`
+                text: `\n\n⚠️ Time Limit Exceeded (${EXECUTION_TIMEOUT_SEC}s): Infinite Loop?\n`
               }));
               ws.send(JSON.stringify({ type: "exit" }));
               cleanup(tempDir);
@@ -107,7 +107,7 @@ wss.on("connection", (ws) => {
               killCurrentProcess();
               ws.send(JSON.stringify({
                 type: "output",
-                text: `\n\n⚠️ Output Limit Exceeded: Too much text printed (Infinite Loop)!\n`
+                text: `\n\n⚠️ Output Limit Exceeded: Too much text printed (Infinite Loop?)!\n`
               }));
               ws.send(JSON.stringify({ type: "exit" }));
               cleanup(tempDir);
