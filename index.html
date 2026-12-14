@@ -534,6 +534,7 @@
   <script>
     const RENDER_WS_URL = "wss://javaide-2.onrender.com";
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9CzWxZlwIVURX9aONNH32ZFzco7gO0qmY_6QJJVH7_mMaE_bL97Een6Po4btPFbr54g/exec";
+    const CLIENT_IDLE_TIMEOUT_MS = 65000; // ৬৫ সেকেন্ড (সার্ভারের ৬০ সেকেন্ডের সাথে সামঞ্জস্য রেখে, প্রতি ইনপুটে রিসেট হবে)
 
     var DEFAULT_CODE =
       'import java.util.*;\n\n' +
@@ -584,6 +585,20 @@
     var clientWatchdogTimer = null;
     var isExecutionDone = false;
 
+    function resetClientWatchdog() {
+      if (clientWatchdogTimer) {
+        clearTimeout(clientWatchdogTimer);
+      }
+      clientWatchdogTimer = setTimeout(function () {
+        if (!isExecutionDone) {
+          outputPane.textContent += '\n\n⚠️ Time Limit Exceeded (No input or response for 65s).\n';
+          outputPane.scrollTop = outputPane.scrollHeight;
+          try { socket.close(); } catch (e) {}
+          finishExecution('Stopped (Timeout)', '#f87171');
+        }
+      }, CLIENT_IDLE_TIMEOUT_MS);
+    }
+
     function init() {
       editor.value = DEFAULT_CODE;
       renderSnippets();
@@ -603,6 +618,7 @@
           var val = this.value;
           outputPane.textContent += val + '\n';
           outputPane.scrollTop = outputPane.scrollHeight;
+          resetClientWatchdog(); // ছাত্র ইনপুট দিলে ব্রাউজারের টাইমারও রিসেট হবে
           socket.send(JSON.stringify({ type: 'input', text: val }));
           this.value = '';
         }
@@ -698,19 +714,11 @@
         terminalInput.disabled = false;
         terminalInput.focus();
         socket.send(JSON.stringify({ type: 'run', code: code }));
-
-        // ফ্রন্টএন্ড সেফটি টাইমআউট: ২২ সেকেন্ড পরও উত্তর না এলে ব্রাউজার নিজেই বন্ধ করবে
-        clientWatchdogTimer = setTimeout(function () {
-          if (!isExecutionDone) {
-            outputPane.textContent += '\n\n⚠️ Time Limit Exceeded (20s): Infinite Loop detected!\n';
-            outputPane.scrollTop = outputPane.scrollHeight;
-            try { socket.close(); } catch (e) {}
-            finishExecution('Stopped (Timeout)', '#f87171');
-          }
-        }, 22000);
+        resetClientWatchdog();
       };
 
       socket.onmessage = function (event) {
+        resetClientWatchdog(); // সার্ভার থেকে কোনো আউটপুট এলে টাইমার রিসেট হবে
         var msg = JSON.parse(event.data);
         if (msg.type === 'output') {
           outputPane.textContent += msg.text;
