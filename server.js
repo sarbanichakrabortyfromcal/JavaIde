@@ -10,8 +10,9 @@ const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
 // সুরক্ষা সীমা
-const EXECUTION_TIMEOUT_SEC = 20;   // সর্বোচ্চ ২০ সেকেন্ড চলবে
-const MAX_OUTPUT_CHARS = 10000;     // সর্বোচ্চ ১০,০০০ অক্ষর প্রিন্ট করতে পারবে
+const IDLE_TIMEOUT_SEC = 60;      // ইনপুট বা আউটপুট না হলে ৬০ সেকেন্ড পর বন্ধ হবে (প্রতি ইনপুটে রিসেট হবে)
+const MAX_TOTAL_SEC = 300;        // একটি প্রোগ্রাম সর্বোচ্চ মোট ৫ মিনিট খোলা থাকতে পারবে
+const MAX_OUTPUT_CHARS = 10000;   // সর্বোচ্চ ১০,০০০ অক্ষর প্রিন্ট করতে পারবে (Infinite print loop ধরার জন্য)
 
 app.get("/", (req, res) => {
   res.send("Interactive Java Compiler Server is Running!");
@@ -20,16 +21,24 @@ app.get("/", (req, res) => {
 wss.on("connection", (ws) => {
   let javaProcess = null;
   let tempDir = null;
-  let backupTimer = null;
+  let idleTimer = null;
+  let maxTotalTimer = null;
+
+  const clearTimers = () => {
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+    if (maxTotalTimer) {
+      clearTimeout(maxTotalTimer);
+      maxTotalTimer = null;
+    }
+  };
 
   const killCurrentProcess = () => {
-    if (backupTimer) {
-      clearTimeout(backupTimer);
-      backupTimer = null;
-    }
+    clearTimers();
     if (javaProcess) {
       try {
-        // পুরো প্রসেস গ্রুপ কিল করার চেষ্টা (-pid), না পারলে সাধারণ kill
         process.kill(-javaProcess.pid, "SIGKILL");
       } catch (e) {
         try {
@@ -55,7 +64,7 @@ wss.on("connection", (ws) => {
 
         fs.writeFileSync(filePath, data.code);
 
-        // ১. জাভা কোড কম্পাইল করা (কম্পাইলেও ১০ সেকেন্ডের টাইমআউট)
+        // ১. জাভা কোড কম্পাইল করা (কম্পাইলে ১০ সেকেন্ডের টাইমআউট)
         const compile = spawn("timeout", ["-s", "KILL", "10s", "javac", filePath]);
         let compileError = "";
 
@@ -71,37 +80,62 @@ wss.on("connection", (ws) => {
             return;
           }
 
-          // ২. লিনাক্সের নিজস্ব 'timeout' কমান্ড দিয়ে Java রান করা (detached: true যাতে প্রসেস গ্রুপ কিল করা যায়)
+          // ২. সরাসরি Java রান করা (ইনপুটের সময় না গোনার জন্য হার্ড ২০ সেকেন্ডের timeout সরানো হয়েছে)
           javaProcess = spawn(
-            "timeout",
-            ["-s", "KILL", `${EXECUTION_TIMEOUT_SEC}s`, "java", "-Xmx128m", "-cp", tempDir, className],
+            "java",
+            ["-Xmx128m", "-cp", tempDir, className],
             { detached: true }
           );
 
           let totalOutputChars = 0;
           let isTerminated = false;
 
-          // ব্যাকআপ টাইমার (যদি কোনো কারণে লিনাক্স timeout মিস করে, ২১ সেকেন্ডে Node.js কিল করবে)
-          backupTimer = setTimeout(() => {
+          // প্রতিবার ইনপুট দিলে বা আউটপুট এলে এই টাইমারটি রিসেট হবে
+          const resetIdleTimer = () => {
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => {
+              if (!isTerminated) {
+                isTerminated = true;
+                killCurrentProcess();
+                ws.send(JSON.stringify({
+                  type: "output",
+                  text: `\n\n⚠️ Time Limit Exceeded: No input or activity for ${IDLE_TIMEOUT_SEC}s (or Infinite Loop).\n`
+                }));
+                ws.send(JSON.stringify({ type: "exit" }));
+                cleanup(tempDir);
+              }
+            }, IDLE_TIMEOUT_SEC * 1000);
+          };
+
+          // সর্বোচ্চ ৫ মিনিটের সেফটি টাইমার
+          maxTotalTimer = setTimeout(() => {
             if (!isTerminated) {
               isTerminated = true;
               killCurrentProcess();
               ws.send(JSON.stringify({
                 type: "output",
-                text: `\n\n⚠️ Time Limit Exceeded (${EXECUTION_TIMEOUT_SEC}s): Infinite Loop?\n`
+                text: `\n\n⚠️ Maximum Session Limit (${MAX_TOTAL_SEC / 60} mins) Reached.\n`
               }));
               ws.send(JSON.stringify({ type: "exit" }));
               cleanup(tempDir);
             }
-          }, (EXECUTION_TIMEOUT_SEC + 1) * 1000);
+          }, MAX_TOTAL_SEC * 1000);
+
+          // প্রোগ্রাম শুরু হওয়ার সাথে সাথে টাইমার চালু
+          resetIdleTimer();
+
+          // ছাত্রছাত্রীরা ইনপুট দিলে টাইমার রিসেট করার ফাংশন
+          javaProcess.resetActivity = resetIdleTimer;
 
           javaProcess.stdout.on("data", (out) => {
             if (isTerminated) return;
 
+            resetIdleTimer(); // আউটপুট এলে টাইমার রিসেট হবে
+
             const chunk = out.toString();
             totalOutputChars += chunk.length;
 
-            // আউটপুট ফ্লাড চেক
+            // ইনফাইনাইট প্রিন্ট লুপ চেক (যদি একসাথে ১০,০০০ অক্ষরের বেশি প্রিন্ট করে)
             if (totalOutputChars > MAX_OUTPUT_CHARS) {
               isTerminated = true;
               killCurrentProcess();
@@ -119,6 +153,7 @@ wss.on("connection", (ws) => {
 
           javaProcess.stderr.on("data", (err) => {
             if (!isTerminated) {
+              resetIdleTimer();
               ws.send(JSON.stringify({ type: "output", text: err.toString() }));
             }
           });
@@ -126,13 +161,12 @@ wss.on("connection", (ws) => {
           javaProcess.on("close", (exitCode, signal) => {
             if (isTerminated) return;
             isTerminated = true;
-            clearTimeout(backupTimer);
+            clearTimers();
 
-            // লিনাক্স timeout কমান্ড SIGKILL দিলে exitCode হয় 137
             if (exitCode === 137 || signal === "SIGKILL") {
               ws.send(JSON.stringify({
                 type: "output",
-                text: `\n\n⚠️ Time Limit Exceeded (${EXECUTION_TIMEOUT_SEC}s): Infinite Loop detected!\n`
+                text: `\n\n⚠️ Process terminated (Memory or Time limit exceeded).\n`
               }));
             }
 
@@ -144,6 +178,10 @@ wss.on("connection", (ws) => {
 
       } else if (data.type === "input") {
         if (javaProcess && javaProcess.stdin.writable) {
+          // ছাত্রছাত্রী ইনপুট দেওয়ার সাথে সাথেই টাইমার আবার ৬০ সেকেন্ডে রিসেট হয়ে যাবে!
+          if (javaProcess.resetActivity) {
+            javaProcess.resetActivity();
+          }
           javaProcess.stdin.write(data.text + "\n");
         }
       }
