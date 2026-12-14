@@ -12,7 +12,7 @@ const wss = new WebSocket.Server({ server });
 // সুরক্ষা সীমা
 const IDLE_TIMEOUT_SEC = 60;      // ইনপুট বা আউটপুট না হলে ৬০ সেকেন্ড পর বন্ধ হবে (প্রতি ইনপুটে রিসেট হবে)
 const MAX_TOTAL_SEC = 300;        // একটি প্রোগ্রাম সর্বোচ্চ মোট ৫ মিনিট খোলা থাকতে পারবে
-const MAX_OUTPUT_CHARS = 10000;   // সর্বোচ্চ ১০,০০০ অক্ষর প্রিন্ট করতে পারবে (Infinite print loop ধরার জন্য)
+const MAX_OUTPUT_CHARS = 10000;   // সর্বোচ্চ ১০,০০০ অক্ষর প্রিন্ট করতে পারবে
 
 app.get("/", (req, res) => {
   res.send("Interactive Java Compiler Server is Running!");
@@ -64,6 +64,16 @@ wss.on("connection", (ws) => {
 
         fs.writeFileSync(filePath, data.code);
 
+        // Google Drive থেকে আসা আগের ডেটা ফাইলগুলো tempDir-এ তৈরি করা
+        if (Array.isArray(data.dataFiles)) {
+          data.dataFiles.forEach((df) => {
+            if (df.name && typeof df.content === "string") {
+              const safeName = path.basename(df.name);
+              fs.writeFileSync(path.join(tempDir, safeName), df.content);
+            }
+          });
+        }
+
         // ১. জাভা কোড কম্পাইল করা (কম্পাইলে ১০ সেকেন্ডের টাইমআউট)
         const compile = spawn("timeout", ["-s", "KILL", "10s", "javac", filePath]);
         let compileError = "";
@@ -90,7 +100,6 @@ wss.on("connection", (ws) => {
           let totalOutputChars = 0;
           let isTerminated = false;
 
-          // প্রতিবার ইনপুট দিলে বা আউটপুট এলে এই টাইমারটি রিসেট হবে
           const resetIdleTimer = () => {
             if (idleTimer) clearTimeout(idleTimer);
             idleTimer = setTimeout(() => {
@@ -107,7 +116,6 @@ wss.on("connection", (ws) => {
             }, IDLE_TIMEOUT_SEC * 1000);
           };
 
-          // সর্বোচ্চ ৫ মিনিটের সেফটি টাইমার
           maxTotalTimer = setTimeout(() => {
             if (!isTerminated) {
               isTerminated = true;
@@ -121,21 +129,17 @@ wss.on("connection", (ws) => {
             }
           }, MAX_TOTAL_SEC * 1000);
 
-          // প্রোগ্রাম শুরু হওয়ার সাথে সাথে টাইমার চালু
           resetIdleTimer();
-
-          // ছাত্রছাত্রীরা ইনপুট দিলে টাইমার রিসেট করার ফাংশন
           javaProcess.resetActivity = resetIdleTimer;
 
           javaProcess.stdout.on("data", (out) => {
             if (isTerminated) return;
 
-            resetIdleTimer(); // আউটপুট এলে টাইমার রিসেট হবে
+            resetIdleTimer();
 
             const chunk = out.toString();
             totalOutputChars += chunk.length;
 
-            // ইনফাইনাইট প্রিন্ট লুপ চেক (যদি একসাথে ১০,০০০ অক্ষরের বেশি প্রিন্ট করে)
             if (totalOutputChars > MAX_OUTPUT_CHARS) {
               isTerminated = true;
               killCurrentProcess();
@@ -163,6 +167,27 @@ wss.on("connection", (ws) => {
             isTerminated = true;
             clearTimers();
 
+            // tempDir-এ তৈরি হওয়া .txt বা অন্যান্য ডেটা ফাইলগুলো সংগ্রহ করা
+            const generatedFiles = [];
+            try {
+              const allFiles = fs.readdirSync(tempDir);
+              allFiles.forEach((fname) => {
+                if (!fname.endsWith(".java") && !fname.endsWith(".class")) {
+                  const fullPath = path.join(tempDir, fname);
+                  if (fs.statSync(fullPath).isFile()) {
+                    generatedFiles.push({
+                      name: fname,
+                      content: fs.readFileSync(fullPath, "utf8")
+                    });
+                  }
+                }
+              });
+            } catch (e) {}
+
+            if (generatedFiles.length > 0) {
+              ws.send(JSON.stringify({ type: "dataFiles", files: generatedFiles }));
+            }
+
             if (exitCode === 137 || signal === "SIGKILL") {
               ws.send(JSON.stringify({
                 type: "output",
@@ -178,7 +203,6 @@ wss.on("connection", (ws) => {
 
       } else if (data.type === "input") {
         if (javaProcess && javaProcess.stdin.writable) {
-          // ছাত্রছাত্রী ইনপুট দেওয়ার সাথে সাথেই টাইমার আবার ৬০ সেকেন্ডে রিসেট হয়ে যাবে!
           if (javaProcess.resetActivity) {
             javaProcess.resetActivity();
           }
