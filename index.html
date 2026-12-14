@@ -21,15 +21,17 @@
       color: #1f2937;
       display: flex;
       flex-direction: column;
+      height: 100vh;
       height: 100dvh;
       overflow: hidden;
     }
 
     /* Top Bar */
     .navbar {
-position: sticky;
-top:0;
-left:0;
+      position: sticky;
+      top: 0;
+      left: 0;
+      width: 100%;
       background-color: #1e293b;
       color: #ffffff;
       padding: 8px 14px;
@@ -38,20 +40,22 @@ left:0;
       align-items: center;
       gap: 8px;
       border-bottom: 1px solid #334155;
-      z-index: 20;
+      z-index: 1000;
+      flex-shrink: 0;
     }
 
     .nav-left {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
+      min-width: 0;
     }
 
     /* Dropdown Menu */
     .menu-container {
       position: relative;
       display: inline-block;
+      flex-shrink: 0;
     }
 
     .menu-btn {
@@ -76,7 +80,7 @@ left:0;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
       border: 1px solid #cbd5e1;
       border-radius: 6px;
-      z-index: 600;
+      z-index: 1100;
       overflow: hidden;
     }
     .dropdown-content button {
@@ -105,6 +109,9 @@ left:0;
       padding: 4px 8px;
       border-radius: 4px;
       border: 1px solid #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Main Screen Action Buttons */
@@ -112,6 +119,7 @@ left:0;
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-shrink: 0;
     }
 
     .btn-run {
@@ -164,6 +172,7 @@ left:0;
       color: #0f172a;
       resize: none;
       tab-size: 4;
+      min-height: 0;
     }
     #codeEditor:focus {
       outline: 2px solid #2563eb;
@@ -180,6 +189,7 @@ left:0;
       border-radius: 6px;
       overflow: hidden;
       border: 1px solid #334155;
+      min-height: 0;
     }
 
     .console-header {
@@ -189,7 +199,18 @@ left:0;
       color: #94a3b8;
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 10px;
       border-bottom: 1px solid #334155;
+      flex-shrink: 0;
+    }
+
+    #statusBar {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: right;
+      max-width: 60%;
     }
 
     #outputPane {
@@ -210,6 +231,7 @@ left:0;
       background-color: #1e293b;
       border-top: 1px solid #334155;
       padding: 4px 10px;
+      flex-shrink: 0;
     }
     .terminal-prompt {
       color: #22c55e;
@@ -315,7 +337,7 @@ left:0;
       background-color: rgba(15, 23, 42, 0.45);
       align-items: center;
       justify-content: center;
-      z-index: 1000;
+      z-index: 2000;
       padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
@@ -537,7 +559,8 @@ left:0;
   <script>
     const RENDER_WS_URL = "wss://javaide-2.onrender.com";
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9CzWxZlwIVURX9aONNH32ZFzco7gO0qmY_6QJJVH7_mMaE_bL97Een6Po4btPFbr54g/exec";
-    const CLIENT_IDLE_TIMEOUT_MS = 65000; // ৬৫ সেকেন্ড (সার্ভারের ৬০ সেকেন্ডের সাথে সামঞ্জস্য রেখে, প্রতি ইনপুটে রিসেট হবে)
+    const CLIENT_IDLE_TIMEOUT_MS = 65000;
+    const STORAGE_FOLDER_KEY = "jide_java_student_folder";
 
     var DEFAULT_CODE =
       'import java.util.*;\n\n' +
@@ -588,6 +611,27 @@ left:0;
     var clientWatchdogTimer = null;
     var isExecutionDone = false;
 
+    // ব্রাউজারের localStorage থেকে শেষ ব্যবহৃত ফোল্ডার লোড ও সেভ করা
+    function getSavedFolder() {
+      try {
+        return localStorage.getItem(STORAGE_FOLDER_KEY) || 'OLD';
+      } catch (e) {
+        return 'OLD';
+      }
+    }
+
+    function setSavedFolder(folderName) {
+      var clean = (folderName || 'OLD').trim() || 'OLD';
+      document.getElementById('studentFolder').value = clean;
+      document.getElementById('openFolderInput').value = clean;
+      var currentFile = document.getElementById('fileName').value.trim() || 'MyClass.java';
+      document.getElementById('fileBadge').textContent = clean + ' / ' + currentFile;
+      try {
+        localStorage.setItem(STORAGE_FOLDER_KEY, clean);
+      } catch (e) {}
+      return clean;
+    }
+
     function resetClientWatchdog() {
       if (clientWatchdogTimer) {
         clearTimeout(clientWatchdogTimer);
@@ -606,6 +650,10 @@ left:0;
       editor.value = DEFAULT_CODE;
       renderSnippets();
 
+      // সংরক্ষিত ফোল্ডার থাকলে সেটি সেট করা
+      var initialFolder = getSavedFolder();
+      setSavedFolder(initialFolder);
+
       // ব্যাকগ্রাউন্ডে Render সার্ভারকে আগে থেকেই জাগিয়ে রাখা
       fetch("https://javaide-2.onrender.com").catch(function() {});
 
@@ -621,7 +669,7 @@ left:0;
           var val = this.value;
           outputPane.textContent += val + '\n';
           outputPane.scrollTop = outputPane.scrollHeight;
-          resetClientWatchdog(); // ছাত্র ইনপুট দিলে ব্রাউজারের টাইমারও রিসেট হবে
+          resetClientWatchdog();
           socket.send(JSON.stringify({ type: 'input', text: val }));
           this.value = '';
         }
@@ -693,9 +741,10 @@ left:0;
       setStatus(statusText || 'Execution finished.', statusColor || '#4ade80');
     }
 
-    function runInCompiler() {
+    async function runInCompiler() {
       var code = editor.value;
       var runBtn = document.getElementById('runBtn');
+      var currentFolder = setSavedFolder(document.getElementById('studentFolder').value);
 
       closeSnippetsOverlay();
       if (clientWatchdogTimer) clearTimeout(clientWatchdogTimer);
@@ -704,6 +753,27 @@ left:0;
       outputPane.className = '';
       outputPane.textContent = '';
       runBtn.disabled = true;
+      setStatus('Loading data files...', '#facc15');
+
+      // ফোল্ডারে আগে থেকে সেভ থাকা .txt বা ডেটা ফাইলগুলো Google Drive থেকে আনা
+      var existingDataFiles = [];
+      try {
+        var listRes = await callAppsScript({ action: 'listFiles', folder: currentFolder });
+        if (listRes.files && listRes.files.length > 0) {
+          for (var i = 0; i < listRes.files.length; i++) {
+            var f = listRes.files[i];
+            var lower = f.name.toLowerCase();
+            if (lower.endsWith('.txt') || lower.endsWith('.dat') || lower.endsWith('.csv')) {
+              var fileRes = await callAppsScript({ action: 'loadFile', fileId: f.id });
+              existingDataFiles.push({
+                name: f.name,
+                content: fileRes.code || fileRes.content || ''
+              });
+            }
+          }
+        }
+      } catch (e) {}
+
       setStatus('Connecting...', '#facc15');
 
       if (socket) {
@@ -716,16 +786,33 @@ left:0;
         setStatus('Running...', '#4ade80');
         terminalInput.disabled = false;
         terminalInput.focus();
-        socket.send(JSON.stringify({ type: 'run', code: code }));
+        socket.send(JSON.stringify({
+          type: 'run',
+          code: code,
+          dataFiles: existingDataFiles
+        }));
         resetClientWatchdog();
       };
 
-      socket.onmessage = function (event) {
-        resetClientWatchdog(); // সার্ভার থেকে কোনো আউটপুট এলে টাইমার রিসেট হবে
+      socket.onmessage = async function (event) {
+        resetClientWatchdog();
         var msg = JSON.parse(event.data);
         if (msg.type === 'output') {
           outputPane.textContent += msg.text;
           outputPane.scrollTop = outputPane.scrollHeight;
+        } else if (msg.type === 'dataFiles' && Array.isArray(msg.files)) {
+          setStatus('Saving data files to Drive...', '#facc15');
+          for (var j = 0; j < msg.files.length; j++) {
+            var df = msg.files[j];
+            try {
+              await callAppsScript({
+                action: 'save',
+                folder: currentFolder,
+                fileName: df.name,
+                code: df.content
+              });
+            } catch (err) {}
+          }
         } else if (msg.type === 'exit') {
           finishExecution('Execution finished.', '#4ade80');
           try { socket.close(); } catch (e) {}
@@ -822,7 +909,7 @@ left:0;
     }
 
     async function confirmSaveFile() {
-      var folder = document.getElementById('studentFolder').value.trim() || 'OLD';
+      var folder = setSavedFolder(document.getElementById('studentFolder').value);
       var fileName = document.getElementById('fileName').value.trim() || 'MyClass.java';
       var code = editor.value;
 
@@ -845,7 +932,7 @@ left:0;
     }
 
     async function fetchFilesList() {
-      var folder = document.getElementById('openFolderInput').value.trim() || 'OLD';
+      var folder = setSavedFolder(document.getElementById('openFolderInput').value);
       var listEl = document.getElementById('filesList');
       listEl.innerHTML = '<div>Loading files...</div>';
 
@@ -879,7 +966,7 @@ left:0;
       setStatus('Loading file...', '#facc15');
       try {
         var res = await callAppsScript({ action: 'loadFile', fileId: fileId });
-        document.getElementById('studentFolder').value = folder;
+        setSavedFolder(folder);
         document.getElementById('fileName').value = fileName;
         document.getElementById('fileBadge').textContent = folder + ' / ' + fileName;
         editor.value = res.code || res.content;
