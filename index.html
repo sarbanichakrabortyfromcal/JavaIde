@@ -741,7 +741,8 @@
       setStatus(statusText || 'Execution finished.', statusColor || '#4ade80');
     }
 
-    async function runInCompiler() {
+    /*
+async function runInCompiler() {
       var code = editor.value;
       var runBtn = document.getElementById('runBtn');
       var currentFolder = setSavedFolder(document.getElementById('studentFolder').value);
@@ -827,6 +828,120 @@
 
       socket.onclose = function () {
         finishExecution('Execution finished.', '#4ade80');
+      };
+    }
+*/
+    async function runInCompiler() {
+      var code = editor.value;
+      var runBtn = document.getElementById('runBtn');
+      var currentFolder = setSavedFolder(document.getElementById('studentFolder').value);
+
+      closeSnippetsOverlay();
+      if (clientWatchdogTimer) clearTimeout(clientWatchdogTimer);
+      isExecutionDone = false;
+
+      outputPane.className = '';
+      outputPane.textContent = '';
+      runBtn.disabled = true;
+      setStatus('Loading data files...', '#facc15');
+
+      // ফোল্ডারে আগে থেকে সেভ থাকা .txt বা ডেটা ফাইলগুলো Google Drive থেকে আনা
+      var existingDataFiles = [];
+      try {
+        var listRes = await callAppsScript({ action: 'listFiles', folder: currentFolder });
+        if (listRes.files && listRes.files.length > 0) {
+          for (var i = 0; i < listRes.files.length; i++) {
+            var f = listRes.files[i];
+            var lower = f.name.toLowerCase();
+            if (lower.endsWith('.txt') || lower.endsWith('.dat') || lower.endsWith('.csv')) {
+              var fileRes = await callAppsScript({ action: 'loadFile', fileId: f.id });
+              existingDataFiles.push({
+                name: f.name,
+                content: fileRes.code || fileRes.content || ''
+              });
+            }
+          }
+        }
+      } catch (e) {}
+
+      setStatus('Connecting...', '#facc15');
+
+      if (socket) {
+        try { socket.close(); } catch (e) {}
+      }
+
+      var pendingDataSavePromise = null;
+      var receivedDataFilesCount = 0;
+
+      socket = new WebSocket(RENDER_WS_URL);
+
+      socket.onopen = function () {
+        setStatus('Running...', '#4ade80');
+        terminalInput.disabled = false;
+        terminalInput.focus();
+        socket.send(JSON.stringify({
+          type: 'run',
+          code: code,
+          dataFiles: existingDataFiles
+        }));
+        resetClientWatchdog();
+      };
+
+      socket.onmessage = function (event) {
+        resetClientWatchdog();
+        var msg = JSON.parse(event.data);
+
+        if (msg.type === 'output') {
+          outputPane.textContent += msg.text;
+          outputPane.scrollTop = outputPane.scrollHeight;
+
+        } else if (msg.type === 'dataFiles' && Array.isArray(msg.files)) {
+          receivedDataFilesCount = msg.files.length;
+          setStatus('Saving ' + receivedDataFilesCount + ' data file(s) to Drive...', '#facc15');
+
+          pendingDataSavePromise = (async function () {
+            for (var j = 0; j < msg.files.length; j++) {
+              var df = msg.files[j];
+              try {
+                var saveRes = await callAppsScript({
+                  action: 'save',
+                  folder: currentFolder,
+                  fileName: df.name,
+                  code: df.content
+                });
+                outputPane.textContent += '\n[Drive Sync] ' + (saveRes.message || ('Saved ' + df.name));
+                outputPane.scrollTop = outputPane.scrollHeight;
+              } catch (err) {
+                outputPane.textContent += '\n[Drive Sync Error] Could not save ' + df.name + ': ' + err.message;
+              }
+            }
+          })();
+
+        } else if (msg.type === 'exit') {
+          (async function () {
+            if (pendingDataSavePromise) {
+              await pendingDataSavePromise;
+            }
+            if (receivedDataFilesCount > 0) {
+              finishExecution('Finished & Saved Data!', '#4ade80');
+            } else {
+              finishExecution('Execution finished.', '#4ade80');
+            }
+            try { socket.close(); } catch (e) {}
+          })();
+        }
+      };
+
+      socket.onerror = function () {
+        outputPane.className = 'error';
+        outputPane.textContent += '\nConnection error. If the server was sleeping, wait 30 seconds and click Run again.';
+        finishExecution('Connection failed', '#f87171');
+      };
+
+      socket.onclose = function () {
+        if (!pendingDataSavePromise) {
+          finishExecution('Execution finished.', '#4ade80');
+        }
       };
     }
 
