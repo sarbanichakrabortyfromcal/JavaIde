@@ -818,11 +818,11 @@
                   fileName: df.name,
                   code: df.content
                 });
-                alert("Drive Save Response: " + JSON.stringify(saveRes));
+                //alert("Drive Save Response: " + JSON.stringify(saveRes));
                 outputPane.textContent += '\n[Drive Sync] ' + (saveRes.message || ('Saved ' + df.name));
                 outputPane.scrollTop = outputPane.scrollHeight;
               } catch (err) {
-                alert("Drive Sync Error: " + err.message);
+                //alert("Drive Sync Error: " + err.message);
                 outputPane.textContent += '\n[Drive Sync Error] Could not save ' + df.name + ': ' + err.message;
               }
             }
