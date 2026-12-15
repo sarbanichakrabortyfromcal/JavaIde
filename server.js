@@ -90,11 +90,11 @@ wss.on("connection", (ws) => {
             return;
           }
 
-          // ২. সরাসরি Java রান করা (ইনপুটের সময় না গোনার জন্য হার্ড ২০ সেকেন্ডের timeout সরানো হয়েছে)
+          // ২. সরাসরি Java রান করা (cwd: tempDir যোগ করা হয়েছে যাতে data.txt সঠিক ফোল্ডারে তৈরি হয়)
           javaProcess = spawn(
             "java",
             ["-Xmx128m", "-cp", tempDir, className],
-            { detached: true }
+            { detached: true, cwd: tempDir }
           );
 
           let totalOutputChars = 0;
