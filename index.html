@@ -805,7 +805,7 @@
 
         } else if (msg.type === 'dataFiles' && Array.isArray(msg.files)) {
           receivedDataFilesCount = msg.files.length;
-          alert("Server sent dataFiles: " + JSON.stringify(msg.files));
+          ////alert("Server sent dataFiles: " + JSON.stringify(msg.files));
           setStatus('Saving ' + receivedDataFilesCount + ' data file(s) to Drive...', '#facc15');
 
           pendingDataSavePromise = (async function () {
@@ -818,11 +818,11 @@
                   fileName: df.name,
                   code: df.content
                 });
-                //alert("Drive Save Response: " + JSON.stringify(saveRes));
+                ////alert("Drive Save Response: " + JSON.stringify(saveRes));
                 outputPane.textContent += '\n[Drive Sync] ' + (saveRes.message || ('Saved ' + df.name));
                 outputPane.scrollTop = outputPane.scrollHeight;
               } catch (err) {
-                //alert("Drive Sync Error: " + err.message);
+                ////alert("Drive Sync Error: " + err.message);
                 outputPane.textContent += '\n[Drive Sync Error] Could not save ' + df.name + ': ' + err.message;
               }
             }
@@ -836,7 +836,7 @@
             if (receivedDataFilesCount > 0) {
               finishExecution('Finished & Saved Data!', '#4ade80');
             } else {
-              alert("Program exited, but server sent 0 dataFiles!");
+              //alert("Program exited, but server sent 0 dataFiles!");
               finishExecution('Execution finished.', '#4ade80');
             }
             try { socket.close(); } catch (e) {}
@@ -1016,3 +1016,4 @@
   </script>
 </body>
 </html>
+
